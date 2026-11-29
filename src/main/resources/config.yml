@@ -63,37 +63,42 @@ settings:
   history-limit: 100
 
 # Sons joués avec les messages du même nom (winner-direct accompagne winner-personal-online).
-# Chaque son a : enabled, sound (nom Bukkit ou clé minecraft:...), volume, pitch.
+# Chaque son a : enabled, sound (nom Bukkit ou clé minecraft:... ; vide ou none : aucun son), volume, pitch.
 sounds:
+  # Le joueur vient d'être inscrit au giveaway à sa connexion (lui seul l'entend).
   join-added:
     enabled: true
-    sound: "BLOCK_AMETHYST_BLOCK_CHIME"
-    volume: 1.0
+    sound: "BLOCK_NOTE_BLOCK_HARP"
+    volume: 0.5
     pitch: 1.2
 
+  # Rappel au joueur déjà inscrit, à sa connexion (lui seul l'entend).
   join-already:
     enabled: true
-    sound: "UI_BUTTON_CLICK"
-    volume: 1.0
-    pitch: 1.0
+    sound: "BLOCK_NOTE_BLOCK_HARP"
+    volume: 0.5
+    pitch: 1.2
 
+  # Annonce du gagnant, pour tous les joueurs sauf les gagnants.
   winner-announcement:
     enabled: true
-    sound: "UI_TOAST_CHALLENGE_COMPLETE"
-    volume: 1.0
+    sound: "BLOCK_NOTE_BLOCK_CHIME"
+    volume: 0.6
     pitch: 1.0
 
+  # Le gagnant reçoit son lot (au tirage s'il est connecté, sinon à sa connexion).
   winner-direct:
     enabled: true
-    sound: "ENTITY_PLAYER_LEVELUP"
-    volume: 1.0
+    sound: "UI_TOAST_CHALLENGE_COMPLETE"
+    volume: 0.5
     pitch: 1.0
 
+  # Tirage sans aucun participant, pour tous les joueurs.
   no-participants:
     enabled: false
-    sound: "BLOCK_NOTE_BLOCK_BASS"
-    volume: 1.0
-    pitch: 0.8
+    sound: "BLOCK_NOTE_BLOCK_HARP"
+    volume: 0.5
+    pitch: 1.2
 
 # Giveaways, chacun sous son identifiant (celui des commandes /shgiveaway).
 giveaways:

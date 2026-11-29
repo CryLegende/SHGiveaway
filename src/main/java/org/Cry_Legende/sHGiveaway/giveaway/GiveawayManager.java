@@ -241,7 +241,8 @@ public class GiveawayManager {
         String winnersText = stringifyWinners(selectedWinners);
         OfflinePlayer firstWinner = selectedWinners.get(0);
         broadcastList("winner-announcement", giveaway, firstWinner, winnersText, selectedWinners.size());
-        playConfiguredSoundForAll("sounds.winner-announcement");
+        // Les gagnants ont déjà leur son (winner-direct) : l'annonce ne sonne que pour les autres
+        playConfiguredSoundForAll("sounds.winner-announcement", new HashSet<>(state.getWinners()));
         appendHistoryEntry(giveaway, winnersText, selectedWinners.size());
 
         state.setDrawn(true);
@@ -946,8 +947,15 @@ public class GiveawayManager {
     }
 
     private void playConfiguredSoundForAll(String path) {
+        playConfiguredSoundForAll(path, Set.of());
+    }
+
+    /** Son pour tous les joueurs de ce serveur, sauf ceux de {@code skip}. */
+    private void playConfiguredSoundForAll(String path, Set<UUID> skip) {
         for (Player player : Bukkit.getOnlinePlayers()) {
-            playConfiguredSound(player, path);
+            if (!skip.contains(player.getUniqueId())) {
+                playConfiguredSound(player, path);
+            }
         }
     }
 
@@ -958,7 +966,7 @@ public class GiveawayManager {
         }
 
         String soundName = config.getString(path + ".sound", "");
-        if (soundName == null || soundName.isBlank()) {
+        if (soundName == null || soundName.isBlank() || soundName.trim().equalsIgnoreCase("none")) {
             return;
         }
 
@@ -1485,7 +1493,7 @@ public class GiveawayManager {
         for (String line : plugin.getMessages().getStringList("winner-announcement")) {
             Bukkit.broadcastMessage(color(applyPlaceholdersNamed(line, giveaway, names.get(0), winnersText, names.size())));
         }
-        playConfiguredSoundForAll("sounds.winner-announcement");
+        playConfiguredSoundForAll("sounds.winner-announcement", new HashSet<>(uuids));
         appendHistoryEntry(giveaway, winnersText, names.size());
         saveData();
 
