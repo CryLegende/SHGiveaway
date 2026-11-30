@@ -21,33 +21,43 @@ Utilisé sur : **Opale**.
 ## Dépendances
 
 - Obligatoires : `Vault`
-- Optionnelle : `SHLogs`
-- Optionnelle : `SHNetwork` (plusieurs serveurs de jeu, voir plus bas)
+- Optionnelles : `SHLogs`, `SHNetwork` (plusieurs serveurs de jeu, voir plus bas)
 
 ## Commandes
 
 Racine d'administration `/shgiveaway` (aucun alias). Chaque sous-commande a sa permission `shgiveaway.admin.<sous-commande>` ; `shgiveaway.admin` les donne toutes. Elles marchent aussi depuis la console.
 
-| Commande | Description | Permission |
-|---|---|---|
-| `/shgiveaway reload` | Recharge `config.yml` et `messages.yml` (le bloc `reseau` demande un redémarrage) ; un fichier invalide annule le rechargement ; `data.yml` n'est pas relu | `shgiveaway.admin.reload` |
-| `/shgiveaway draw <id>` | Tire au sort le giveaway tout de suite | `shgiveaway.admin.draw` |
-| `/shgiveaway status <id>` | État d'un giveaway | `shgiveaway.admin.status` |
-| `/shgiveaway active` | Giveaways actifs | `shgiveaway.admin.active` |
-| `/shgiveaway history [page]` | Derniers tirages | `shgiveaway.admin.history` |
-| `/shgiveaway participants <id> [page]` | Participants | `shgiveaway.admin.participants` |
-| `/shgiveaway add <id> <joueur\|uuid>` | Inscrit un joueur | `shgiveaway.admin.add` |
-| `/shgiveaway remove <id> <joueur\|uuid>` | Désinscrit un joueur | `shgiveaway.admin.remove` |
-| `/shgiveaway blacklist add\|remove <id> <joueur\|uuid>`, `/shgiveaway blacklist list <id> [page]` | Exclut un joueur, le réintègre, liste les exclus | `shgiveaway.admin.blacklist` |
-| `/shgiveaway import` | Reprend `data.yml` dans la base partagée (mode réseau) | `shgiveaway.admin.import` |
-| `/shgiveaway pending [page]` | Récompenses de gagnants pas encore données (joueur, giveaway, nombre) | `shgiveaway.admin.pending` |
+| Commande | Alias | Description | Permission |
+|---|---|---|---|
+| `/shgiveaway reload` | — | Recharge `config.yml` et `messages.yml` (le bloc `reseau` demande un redémarrage) ; un fichier invalide annule le rechargement ; `data.yml` n'est pas relu. | `shgiveaway.admin.reload` |
+| `/shgiveaway draw <id>` | — | Tire au sort le giveaway tout de suite. | `shgiveaway.admin.draw` |
+| `/shgiveaway status <id>` | — | État d'un giveaway. | `shgiveaway.admin.status` |
+| `/shgiveaway active` | — | Giveaways actifs. | `shgiveaway.admin.active` |
+| `/shgiveaway history [page]` | — | Derniers tirages. | `shgiveaway.admin.history` |
+| `/shgiveaway participants <id> [page]` | — | Participants. | `shgiveaway.admin.participants` |
+| `/shgiveaway add <id> <joueur\|uuid>` | — | Inscrit un joueur. | `shgiveaway.admin.add` |
+| `/shgiveaway remove <id> <joueur\|uuid>` | — | Désinscrit un joueur. | `shgiveaway.admin.remove` |
+| `/shgiveaway blacklist add\|remove <id> <joueur\|uuid>` | — | Exclut un joueur d'un giveaway, ou le réintègre. | `shgiveaway.admin.blacklist` |
+| `/shgiveaway blacklist list <id> [page]` | — | Liste les joueurs exclus d'un giveaway. | `shgiveaway.admin.blacklist` |
+| `/shgiveaway import` | — | Reprend `data.yml` dans la base partagée (mode réseau). | `shgiveaway.admin.import` |
+| `/shgiveaway pending [page]` | — | Récompenses de gagnants pas encore données (joueur, giveaway, nombre). | `shgiveaway.admin.pending` |
 
 ## Permissions
 
 | Permission | Description | Par défaut |
 |---|---|---|
-| `shgiveaway.admin` | Toutes les commandes d'administration (parent des suivantes) | `op` |
-| `shgiveaway.admin.reload`, `.draw`, `.status`, `.active`, `.history`, `.participants`, `.add`, `.remove`, `.blacklist`, `.import`, `.pending` | Une permission par sous-commande | `false` |
+| `shgiveaway.admin` | Toutes les commandes d'administration (parent des suivantes). | `op` |
+| `shgiveaway.admin.reload` | Recharger `config.yml` et `messages.yml`. | `false` |
+| `shgiveaway.admin.draw` | Tirer un giveaway tout de suite. | `false` |
+| `shgiveaway.admin.status` | Voir l'état d'un giveaway. | `false` |
+| `shgiveaway.admin.active` | Lister les giveaways actifs. | `false` |
+| `shgiveaway.admin.history` | Voir les derniers tirages. | `false` |
+| `shgiveaway.admin.participants` | Lister les participants d'un giveaway. | `false` |
+| `shgiveaway.admin.add` | Inscrire un joueur à un giveaway. | `false` |
+| `shgiveaway.admin.remove` | Désinscrire un joueur d'un giveaway. | `false` |
+| `shgiveaway.admin.blacklist` | Gérer les joueurs exclus d'un giveaway. | `false` |
+| `shgiveaway.admin.import` | Reprendre `data.yml` dans la base partagée (mode réseau). | `false` |
+| `shgiveaway.admin.pending` | Voir les récompenses de gagnants pas encore données. | `false` |
 
 ## Configuration
 
@@ -59,13 +69,13 @@ plugins/SHGiveaway/
 └── <a href="src/main/resources/messages.yml">messages.yml</a>
 </pre>
 
-Au premier démarrage avec `messages.yml`, le fichier est créé à partir de la section `messages` de l'ancien `config.yml` (textes déjà en place), complétée par ceux du jar ; cette section n'est plus lue ensuite.
+Au premier démarrage, `messages.yml` est créé à partir du jar et reprend les textes de la section `messages` d'un `config.yml` qui en contient une.
 
 Chaque gagnant (tirage et remise de la récompense à sa connexion) est écrit dans le fichier `gagnants` du dossier `SHGiveaway` de SHLogs (`plugins/SHLogs/`). Sans SHLogs, les lignes passent dans la console. `data.yml` garde l'état des giveaways et l'historique affiché par `/shgiveaway history`. Un giveaway se rejoue avec un nouveau tour : `round-key` (par défaut la valeur de `draw-at`) remet participants et état « tiré » à zéro quand il change.
 
 ## Plusieurs serveurs de jeu
 
-Sans SHNetwork, le plugin tourne comme avant : tout est dans `data.yml`, chaque serveur tire ses giveaways.
+Sans SHNetwork, tout est dans `data.yml` et chaque serveur tire ses giveaways.
 
 Avec SHNetwork (et `reseau.actif: true`, par défaut), participants, gagnants, joueurs exclus et récompenses en attente sont dans la base MariaDB du bloc `reseau.base-de-donnees` (tables `giveaway_rounds`, `giveaway_players`, `giveaway_pending`). Tous les serveurs doivent avoir les mêmes giveaways dans `config.yml`.
 
@@ -75,7 +85,7 @@ Avec SHNetwork (et `reseau.actif: true`, par défaut), participants, gagnants, j
 - **Historique** : `/shgiveaway history` reste local à chaque serveur, alimenté par l'annonce de chaque tirage.
 - **Administration** : `add`, `remove` et `blacklist` retrouvent un joueur par UUID, parmi les joueurs connectés sur le réseau, dans la table `reseau.table-comptes` (comptes connus du réseau), sinon parmi ceux déjà venus sur le serveur.
 
-`/shgiveaway import` reprend dans la base le contenu de `data.yml` d'avant le mode réseau (participants, gagnants, joueurs exclus, tirages faits, récompenses en attente). À lancer avant le premier tirage en mode réseau ; elle peut être relancée sans rien compter deux fois. Les giveaways déjà tirés dans `data.yml` sont repris comme tirés au premier démarrage.
+`/shgiveaway import` reprend dans la base le contenu de `data.yml` tenu en mode local (participants, gagnants, joueurs exclus, tirages faits, récompenses en attente). À lancer avant le premier tirage en mode réseau ; elle peut être relancée sans rien compter deux fois. Les giveaways déjà tirés dans `data.yml` sont repris comme tirés au premier démarrage.
 
 Le bloc `reseau` demande un redémarrage.
 
