@@ -4,13 +4,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.milkbowl.vault.permission.Permission;
+import org.Cry_Legende.sHGiveaway.NomsJeu;
 import org.Cry_Legende.sHGiveaway.SHGiveaway;
 import org.Cry_Legende.sHGiveaway.network.GiveawayDb;
 import org.Cry_Legende.sHGiveaway.network.NetworkGiveaways;
 import org.bukkit.Bukkit;
-import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.Statistic;
 import org.bukkit.configuration.ConfigurationSection;
@@ -266,7 +265,7 @@ public class GiveawayManager {
     public String getStatus(String id) {
         GiveawayDefinition giveaway = giveaways.get(id.toLowerCase(Locale.ROOT));
         if (giveaway == null) {
-            return color("&7&l« &6&lSH &8&l» &cGiveaway introuvable : &e" + id);
+            return plugin.message("admin.not-found-id", "%id%", id);
         }
 
         GiveawayState state = getOrCreateState(giveaway.getId());
@@ -274,11 +273,9 @@ public class GiveawayManager {
     }
 
     private String formatStatus(String id, int participants, int blacklisted, int winners, boolean drawn) {
-        return color("&7&l« &6&lSH &8&l» &fID: &e" + id
-            + " &8| &fParticipants: &e" + participants
-            + " &8| &fBlacklist: &e" + blacklisted
-            + " &8| &fGagnants: &e" + winners
-            + " &8| &fTiré: &e" + (drawn ? "oui" : "non"));
+        return plugin.message("admin.status-line", "%id%", id, "%participants%", String.valueOf(participants),
+            "%blacklisted%", String.valueOf(blacklisted), "%winners%", String.valueOf(winners),
+            "%drawn%", plugin.message(drawn ? "admin.drawn-yes" : "admin.drawn-no"));
     }
 
     /** Comme {@link #getStatus(String)}, avec SHNetwork les compteurs sont lus en base sans bloquer le fil principal. */
@@ -330,8 +327,8 @@ public class GiveawayManager {
 
     private List<String> buildActiveView(java.util.function.ToIntFunction<GiveawayDefinition> participants) {
         List<String> lines = new ArrayList<>();
-        lines.add(color("&8&m------------------------------------------------"));
-        lines.add(color("&7&l« &6&lSH &8&l» &fGiveaways actifs"));
+        lines.add(plugin.message("admin.separator"));
+        lines.add(plugin.message("admin.active-header"));
 
         List<GiveawayDefinition> active = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now(zoneId);
@@ -344,18 +341,17 @@ public class GiveawayManager {
         active.sort(Comparator.comparing(GiveawayDefinition::getDrawAt));
 
         if (active.isEmpty()) {
-            lines.add(color("&8• &7Aucun giveaway actif."));
-            lines.add(color("&8&m------------------------------------------------"));
+            lines.add(plugin.message("admin.active-empty"));
+            lines.add(plugin.message("admin.separator"));
             return lines;
         }
 
         for (GiveawayDefinition giveaway : active) {
-            lines.add(color("&8• &e" + giveaway.getId()
-                + " &7| &f" + giveaway.getPrizeDisplay()
-                + " &7| &fTirage: &e" + giveaway.getDrawAt().format(dateFormat) + " " + giveaway.getDrawAt().format(timeFormat)
-                + " &7| &fParticipants: &e" + participants.applyAsInt(giveaway)));
+            lines.add(plugin.message("admin.active-line", "%id%", giveaway.getId(), "%prize%", giveaway.getPrizeDisplay(),
+                "%draw_date%", giveaway.getDrawAt().format(dateFormat), "%draw_time%", giveaway.getDrawAt().format(timeFormat),
+                "%participants%", String.valueOf(participants.applyAsInt(giveaway))));
         }
-        lines.add(color("&8&m------------------------------------------------"));
+        lines.add(plugin.message("admin.separator"));
         return lines;
     }
 
@@ -369,39 +365,40 @@ public class GiveawayManager {
         int toIndex = Math.min(total, fromIndex + pageSize);
 
         List<String> lines = new ArrayList<>();
-        lines.add(color("&8&m------------------------------------------------"));
-        lines.add(color("&7&l« &6&lSH &8&l» &fHistorique des giveaways"));
-        lines.add(color("&7Page &e" + page + "&7/&e" + maxPage + " &8| &fEntrées: &e" + total));
+        lines.add(plugin.message("admin.separator"));
+        lines.add(plugin.message("admin.history-header"));
+        lines.add(plugin.message("admin.history-page", "%page%", String.valueOf(page), "%pages%", String.valueOf(maxPage),
+            "%total%", String.valueOf(total)));
 
         if (historyEntries.isEmpty()) {
-            lines.add(color("&8• &7Aucun historique."));
-            lines.add(color("&8&m------------------------------------------------"));
+            lines.add(plugin.message("admin.history-empty"));
+            lines.add(plugin.message("admin.separator"));
             return lines;
         }
 
         for (int i = fromIndex; i < toIndex; i++) {
-            lines.add(color("&8• &f" + historyEntries.get(i)));
+            lines.add(plugin.message("admin.history-line", "%entry%", historyEntries.get(i)));
         }
-        lines.add(color("&8&m------------------------------------------------"));
+        lines.add(plugin.message("admin.separator"));
         return lines;
     }
 
     public List<String> getParticipantsView(String id, int page) {
         GiveawayDefinition giveaway = giveaways.get(id.toLowerCase(Locale.ROOT));
         if (giveaway == null) {
-            return List.of(color("&7&l« &6&lSH &8&l» &cGiveaway introuvable : &e" + id));
+            return List.of(plugin.message("admin.not-found-id", "%id%", id));
         }
         GiveawayState state = getOrCreateState(giveaway.getId());
-        return buildUuidListView("Participants", giveaway.getId(), state.getParticipants(), page);
+        return buildUuidListView(plugin.message("admin.list-title-participants"), giveaway.getId(), state.getParticipants(), page);
     }
 
     public List<String> getBlacklistView(String id, int page) {
         GiveawayDefinition giveaway = giveaways.get(id.toLowerCase(Locale.ROOT));
         if (giveaway == null) {
-            return List.of(color("&7&l« &6&lSH &8&l» &cGiveaway introuvable : &e" + id));
+            return List.of(plugin.message("admin.not-found-id", "%id%", id));
         }
         GiveawayState state = getOrCreateState(giveaway.getId());
-        return buildUuidListView("Blacklist", giveaway.getId(), state.getBlacklisted(), page);
+        return buildUuidListView(plugin.message("admin.list-title-blacklist"), giveaway.getId(), state.getBlacklisted(), page);
     }
 
     /** Comme {@link #getParticipantsView(String, int)}, avec SHNetwork la page est lue en base. */
@@ -410,7 +407,7 @@ public class GiveawayManager {
             done.accept(getParticipantsView(id, page));
             return;
         }
-        networkUuidListView("Participants", id, GiveawayDb.PARTICIPANT, page, done);
+        networkUuidListView(plugin.message("admin.list-title-participants"), id, GiveawayDb.PARTICIPANT, page, done);
     }
 
     /** Comme {@link #getBlacklistView(String, int)}, avec SHNetwork la page est lue en base. */
@@ -419,13 +416,13 @@ public class GiveawayManager {
             done.accept(getBlacklistView(id, page));
             return;
         }
-        networkUuidListView("Blacklist", id, GiveawayDb.BLACKLIST, page, done);
+        networkUuidListView(plugin.message("admin.list-title-blacklist"), id, GiveawayDb.BLACKLIST, page, done);
     }
 
     private void networkUuidListView(String title, String id, String kind, int requestedPage, Consumer<List<String>> done) {
         GiveawayDefinition giveaway = giveaways.get(id.toLowerCase(Locale.ROOT));
         if (giveaway == null) {
-            done.accept(List.of(color("&7&l« &6&lSH &8&l» &cGiveaway introuvable : &e" + id)));
+            done.accept(List.of(plugin.message("admin.not-found-id", "%id%", id)));
             return;
         }
         int pageSize = 10;
@@ -648,7 +645,7 @@ public class GiveawayManager {
 
     private String databaseError(Throwable error) {
         plugin.getLogger().log(Level.WARNING, "Base partagée des giveaways injoignable.", error);
-        return color("&7&l« &c&lSH &8&l» &cBase partagée injoignable.");
+        return plugin.message("admin.database-error");
     }
 
     public String color(String input) {
@@ -982,17 +979,7 @@ public class GiveawayManager {
 
     /** Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup). */
     static Sound sound(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        String s = raw.trim();
-        if (s.indexOf(':') >= 0 || s.indexOf('.') >= 0) {
-            NamespacedKey key = NamespacedKey.fromString(s.toLowerCase(Locale.ROOT));
-            return key == null ? null : Registry.SOUND_EVENT.get(key);
-        }
-        try {
-            return (Sound) Sound.class.getField(s.toUpperCase(Locale.ROOT)).get(null);
-        } catch (ReflectiveOperationException | ClassCastException e) {
-            return null;
-        }
+        return NomsJeu.son(raw, null, null);
     }
 
     private void appendHistoryEntry(GiveawayDefinition giveaway, String winnersText, int winnersCount) {
@@ -1212,22 +1199,22 @@ public class GiveawayManager {
 
     private List<String> formatUuidListView(String title, String giveawayId, int total, int page, int maxPage, List<UUID> shown) {
         List<String> lines = new ArrayList<>();
-        lines.add(color("&8&m------------------------------------------------"));
-        lines.add(color("&7&l« &6&lSH &8&l» &f" + title + " &8( &e" + giveawayId + " &8) &f: &e" + total));
-        lines.add(color("&7Page &e" + page + "&7/&e" + maxPage));
+        lines.add(plugin.message("admin.separator"));
+        lines.add(plugin.message("admin.list-header", "%title%", title, "%id%", giveawayId, "%total%", String.valueOf(total)));
+        lines.add(plugin.message("admin.list-page", "%page%", String.valueOf(page), "%pages%", String.valueOf(maxPage)));
 
         if (total == 0) {
-            lines.add(color("&8• &7Aucun joueur."));
-            lines.add(color("&8&m------------------------------------------------"));
+            lines.add(plugin.message("admin.list-empty"));
+            lines.add(plugin.message("admin.separator"));
             return lines;
         }
 
         for (UUID uuid : shown) {
             OfflinePlayer player = Bukkit.getOfflinePlayer(uuid);
-            String name = player.getName() == null ? "unknown" : player.getName();
-            lines.add(color("&8• &e" + name + " &7(" + uuid + ")"));
+            String name = player.getName() == null ? plugin.message("admin.unknown-name") : player.getName();
+            lines.add(plugin.message("admin.list-line", "%player%", name, "%uuid%", uuid.toString()));
         }
-        lines.add(color("&8&m------------------------------------------------"));
+        lines.add(plugin.message("admin.separator"));
         return lines;
     }
 
@@ -1266,7 +1253,7 @@ public class GiveawayManager {
         }
         for (GiveawayDb.PendingSummary row : rows.subList((page - 1) * pageSize, Math.min(total, page * pageSize))) {
             OfflinePlayer player = Bukkit.getOfflinePlayer(row.uuid());
-            lines.add(plugin.message("admin.pending-line", "%player%", player.getName() == null ? "unknown" : player.getName(),
+            lines.add(plugin.message("admin.pending-line", "%player%", player.getName() == null ? plugin.message("admin.unknown-name") : player.getName(),
                 "%uuid%", row.uuid().toString(), "%giveaway%", row.giveawayId(), "%count%", String.valueOf(row.count())));
         }
         return lines;

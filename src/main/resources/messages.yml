@@ -81,3 +81,31 @@ admin:
   pending-header: "&7&l« &6&lSH &8&l» &fRécompenses en attente : &e%total% &8| &7Page &e%page%&7/&e%pages%"
   pending-empty: "&8• &7Aucune récompense en attente."
   pending-line: "&8• &e%player% &7(%uuid%) &8» &f%giveaway% &7x&e%count%"
+  # Pseudo affiché pour un joueur jamais venu (pending, participants, blacklist list).
+  unknown-name: "unknown"
+  # Erreur de la base partagée (mode réseau).
+  database-error: "&7&l« &c&lSH &8&l» &cBase partagée injoignable."
+  # Giveaway inconnu pour status, participants et blacklist list. %id% = identifiant tapé.
+  not-found-id: "&7&l« &6&lSH &8&l» &cGiveaway introuvable : &e%id%"
+  # Ligne de /shgiveaway status. %drawn% = drawn-yes ou drawn-no ci-dessous.
+  status-line: "&7&l« &6&lSH &8&l» &fID: &e%id% &8| &fParticipants: &e%participants% &8| &fBlacklist: &e%blacklisted% &8| &fGagnants: &e%winners% &8| &fTiré: &e%drawn%"
+  drawn-yes: "oui"
+  drawn-no: "non"
+  # Ligne qui encadre les listes (active, history, participants, blacklist list).
+  separator: "&8&m------------------------------------------------"
+  # /shgiveaway active. %participants% = nombre d'inscrits.
+  active-header: "&7&l« &6&lSH &8&l» &fGiveaways actifs"
+  active-empty: "&8• &7Aucun giveaway actif."
+  active-line: "&8• &e%id% &7| &f%prize% &7| &fTirage: &e%draw_date% %draw_time% &7| &fParticipants: &e%participants%"
+  # /shgiveaway history. %total% = nombre de tirages gardés, %entry% = un tirage.
+  history-header: "&7&l« &6&lSH &8&l» &fHistorique des giveaways"
+  history-page: "&7Page &e%page%&7/&e%pages% &8| &fEntrées: &e%total%"
+  history-empty: "&8• &7Aucun historique."
+  history-line: "&8• &f%entry%"
+  # /shgiveaway participants et blacklist list. %title% = list-title-participants ou list-title-blacklist.
+  list-title-participants: "Participants"
+  list-title-blacklist: "Blacklist"
+  list-header: "&7&l« &6&lSH &8&l» &f%title% &8( &e%id% &8) &f: &e%total%"
+  list-page: "&7Page &e%page%&7/&e%pages%"
+  list-empty: "&8• &7Aucun joueur."
+  list-line: "&8• &e%player% &7(%uuid%)"

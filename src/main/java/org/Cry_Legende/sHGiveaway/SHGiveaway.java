@@ -122,16 +122,18 @@ public final class SHGiveaway extends JavaPlugin {
         messages = files[1];
     }
 
+    /**
+     * Lit un fichier du dossier du plugin, complété des options nouvelles du jar (écrites dans le fichier), avec les
+     * valeurs du jar par défaut. Les giveaways de config.yml sont ceux du serveur : l'exemple du jar n'y est jamais ajouté.
+     */
     private YamlConfiguration readYaml(String name) throws ConfigException {
-        YamlConfiguration yaml = new YamlConfiguration();
         try {
-            yaml.load(new File(getDataFolder(), name));
+            return FichierConfig.charger(this, name, "config.yml".equals(name) ? new String[]{"giveaways"} : new String[0]);
         } catch (IOException | InvalidConfigurationException e) {
-            String reason = e.getMessage() == null ? e.toString() : e.getMessage().lines().findFirst().orElse("");
+            Throwable cause = e instanceof InvalidConfigurationException && e.getCause() != null ? e.getCause() : e;
+            String reason = cause.getMessage() == null ? cause.toString() : cause.getMessage().lines().findFirst().orElse("");
             throw new ConfigException(name, reason);
         }
-        yaml.setDefaults(bundled(name));
-        return yaml;
     }
 
     private YamlConfiguration bundled(String name) {
