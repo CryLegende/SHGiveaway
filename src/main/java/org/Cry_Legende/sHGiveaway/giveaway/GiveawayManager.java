@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.milkbowl.vault.permission.Permission;
+import org.Cry_Legende.sHGiveaway.FichierAtomique;
 import org.Cry_Legende.sHGiveaway.NomsJeu;
 import org.Cry_Legende.sHGiveaway.SHGiveaway;
 import org.Cry_Legende.sHGiveaway.network.GiveawayDb;
@@ -29,7 +30,6 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -56,7 +56,7 @@ public class GiveawayManager {
     private final Map<String, GiveawayDefinition> giveaways = new HashMap<>();
     private final Map<String, GiveawayState> states = new HashMap<>();
     private final Map<String, BukkitTask> tasks = new HashMap<>();
-    private final Map<UUID, List<PendingReward>> pendingRewards = new HashMap<>();
+    private final FileRecompenses pendingRewards = new FileRecompenses();
     private final List<String> historyEntries = new ArrayList<>();
     private BukkitTask saveTask;
 
@@ -215,38 +215,44 @@ public class GiveawayManager {
             return true;
         }
 
-        Collections.shuffle(candidates, ThreadLocalRandom.current());
-        int winnersCount = Math.min(giveaway.getWinnersCount(), candidates.size());
         List<OfflinePlayer> selectedWinners = new ArrayList<>();
-
-        for (int i = 0; i < winnersCount; i++) {
-            UUID winnerUuid = candidates.get(i);
+        List<UUID> winnerIds = Tirage.choisir(candidates, giveaway.getWinnersCount(), ThreadLocalRandom.current());
+        for (UUID winnerUuid : winnerIds) {
             OfflinePlayer winner = Bukkit.getOfflinePlayer(winnerUuid);
             state.getWinners().add(winnerUuid);
             selectedWinners.add(winner);
-
-            Player onlineWinner = winner.getPlayer();
-            if (onlineWinner != null && onlineWinner.isOnline()) {
-                executeRewardCommandsNow(onlineWinner, giveaway);
-                sendMessageList(onlineWinner, "winner-personal-online", giveaway, winner, winner.getName(), 1);
-                playConfiguredSound(onlineWinner, "sounds.winner-direct");
-                ActionLog.write(plugin, WINNERS_LOG_FILE, "DRAW | giveaway=" + giveaway.getId() + " | winner=" + printablePlayer(winner) + " | delivery=immediate");
-            } else {
-                queueRewardsForLater(winnerUuid, giveaway);
-                ActionLog.write(plugin, WINNERS_LOG_FILE, "DRAW | giveaway=" + giveaway.getId() + " | winner=" + printablePlayer(winner) + " | delivery=queued_on_login");
-            }
+            // Les récompenses de tous les gagnants, connectés ou non, passent par la même file
+            pendingRewards.ajouter(winnerUuid, giveaway.getId(), giveaway.getRewardCommands());
+            boolean online = winner.getPlayer() != null && winner.getPlayer().isOnline();
+            ActionLog.write(plugin, WINNERS_LOG_FILE, "DRAW | giveaway=" + giveaway.getId() + " | winner=" + printablePlayer(winner) + " | delivery=" + (online ? "immediate" : "queued_on_login"));
         }
 
         String winnersText = stringifyWinners(selectedWinners);
+        appendHistoryEntry(giveaway, winnersText, selectedWinners.size());
+        state.setDrawn(true);
+        // Résultat du tirage et récompenses en file écrits avant la moindre remise : un arrêt ou une erreur en
+        // cours de route ne refait pas le tirage et ne redonne rien à ceux qui ont déjà reçu
+        saveData();
+        cancelTask(giveaway.getId());
+
+        for (OfflinePlayer winner : selectedWinners) {
+            Player onlineWinner = winner.getPlayer();
+            if (onlineWinner == null || !onlineWinner.isOnline()) {
+                continue;
+            }
+            if (giveaway.getRewardCommands().isEmpty()) {
+                // Rien à donner par commande (le staff remet le lot) : le gagnant est prévenu quand même
+                sendMessageList(onlineWinner, "winner-personal-online", giveaway, winner, winner.getName(), 1);
+                playConfiguredSound(onlineWinner, "sounds.winner-direct");
+            } else {
+                deliverQueued(onlineWinner, false);
+            }
+        }
+
         OfflinePlayer firstWinner = selectedWinners.get(0);
         broadcastList("winner-announcement", giveaway, firstWinner, winnersText, selectedWinners.size());
         // Les gagnants ont déjà leur son (winner-direct) : l'annonce ne sonne que pour les autres
         playConfiguredSoundForAll("sounds.winner-announcement", new HashSet<>(state.getWinners()));
-        appendHistoryEntry(giveaway, winnersText, selectedWinners.size());
-
-        state.setDrawn(true);
-        saveData();
-        cancelTask(giveaway.getId());
 
         if (manual) {
             plugin.getLogger().info("Giveaway " + giveaway.getId() + " tiré manuellement.");
@@ -868,57 +874,52 @@ public class GiveawayManager {
         return true;
     }
 
-    private void executeRewardCommandsNow(Player player, GiveawayDefinition giveaway) {
-        for (String command : giveaway.getRewardCommands()) {
-            String parsed = command
-                .replace("%player%", player.getName())
-                .replace("%uuid%", player.getUniqueId().toString());
-            dispatchReward(parsed, giveaway.getId());
-        }
-    }
-
     private void dispatchReward(String command, String giveawayId) {
         try {
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+            if (!Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command)) {
+                // La commande n'a rien fait (inconnue, mauvais arguments) : sans cette ligne la récompense serait perdue sans trace
+                plugin.getLogger().warning("Commande de récompense sans effet (giveaway " + giveawayId + ") '" + command + "'.");
+            }
         } catch (RuntimeException ex) {
             // Une commande en échec ne doit pas interrompre le tirage ni faire perdre les récompenses suivantes
             plugin.getLogger().warning("Commande de récompense en échec (giveaway " + giveawayId + ") '" + command + "' : " + ex.getMessage());
         }
     }
 
-    private void queueRewardsForLater(UUID uuid, GiveawayDefinition giveaway) {
-        List<PendingReward> queue = pendingRewards.computeIfAbsent(uuid, ignored -> new ArrayList<>());
-        for (String command : giveaway.getRewardCommands()) {
-            queue.add(new PendingReward(giveaway.getId(), command));
-        }
+    private void processPendingRewards(Player player) {
+        deliverQueued(player, true);
     }
 
-    private void processPendingRewards(Player player) {
+    /**
+     * Donne au joueur ce qui l'attend. En mode local, la file est retirée puis écrite dans data.yml avant la remise :
+     * un arrêt entre les deux ne redonne pas la même récompense (en mode réseau, la base fait la même chose par son
+     * {@code DELETE}).
+     */
+    private void deliverQueued(Player player, boolean logDelivery) {
         if (net != null) {
-            claimPendingRewards(player, true);
+            claimPendingRewards(player, logDelivery);
             return;
         }
-        List<PendingReward> queue = pendingRewards.remove(player.getUniqueId());
-        if (queue == null || queue.isEmpty()) {
+        List<PendingReward> queue = pendingRewards.reclamer(player.getUniqueId());
+        if (queue.isEmpty()) {
             return;
         }
-
-        deliverRewards(player, queue, true);
         saveData();
+        deliverRewards(player, queue, logDelivery);
     }
 
     /** Donne les récompenses au joueur : commandes console, message et son de félicitations. */
     private void deliverRewards(Player player, List<PendingReward> queue, boolean logDelivery) {
         Map<String, Integer> deliveredPerGiveaway = new HashMap<>();
         for (PendingReward reward : queue) {
-            String parsed = reward.commandTemplate
+            String parsed = reward.commandTemplate()
                 .replace("%player%", player.getName())
                 .replace("%uuid%", player.getUniqueId().toString());
-            dispatchReward(parsed, reward.giveawayId);
-            deliveredPerGiveaway.merge(reward.giveawayId, 1, Integer::sum);
+            dispatchReward(parsed, reward.giveawayId());
+            deliveredPerGiveaway.merge(reward.giveawayId(), 1, Integer::sum);
 
             if (logDelivery) {
-                ActionLog.write(plugin, WINNERS_LOG_FILE, "DELIVER | giveaway=" + reward.giveawayId + " | winner=" + printablePlayer(player) + " | delivery=on_login");
+                ActionLog.write(plugin, WINNERS_LOG_FILE, "DELIVER | giveaway=" + reward.giveawayId() + " | winner=" + printablePlayer(player) + " | delivery=on_login");
             }
         }
 
@@ -1083,20 +1084,7 @@ public class GiveawayManager {
 
         for (String rawUuid : section.getKeys(false)) {
             try {
-                UUID uuid = UUID.fromString(rawUuid);
-                List<String> entries = dataConfig.getStringList("pending-rewards." + rawUuid);
-                List<PendingReward> rewards = new ArrayList<>();
-
-                for (String entry : entries) {
-                    String[] parts = entry.split("\\|\\|", 2);
-                    if (parts.length == 2) {
-                        rewards.add(new PendingReward(parts[0], parts[1]));
-                    }
-                }
-
-                if (!rewards.isEmpty()) {
-                    pendingRewards.put(uuid, rewards);
-                }
+                pendingRewards.charger(UUID.fromString(rawUuid), dataConfig.getStringList("pending-rewards." + rawUuid));
             } catch (IllegalArgumentException ignored) {
             }
         }
@@ -1134,20 +1122,15 @@ public class GiveawayManager {
             }
 
             dataConfig.set("pending-rewards", null);
-            for (Map.Entry<UUID, List<PendingReward>> entry : pendingRewards.entrySet()) {
-                List<String> serialized = new ArrayList<>();
-                for (PendingReward reward : entry.getValue()) {
-                    serialized.add(reward.giveawayId + "||" + reward.commandTemplate);
-                }
-                dataConfig.set("pending-rewards." + entry.getKey(), serialized);
-            }
+            pendingRewards.serialiser().forEach((uuid, lines) -> dataConfig.set("pending-rewards." + uuid, lines));
         }
         // Avec SHNetwork, seul l'historique reste dans data.yml : le reste est en base, et ce qui y était avant
         // (participants, récompenses en attente) est gardé tel quel pour /shgiveaway import
         dataConfig.set("history", historyEntries);
 
         try {
-            dataConfig.save(dataFile);
+            // Remplacement du fichier d'un bloc : data.yml garde les tirages faits, les gagnants et les récompenses en file
+            FichierAtomique.ecrire(dataFile.toPath(), dataConfig.saveToString());
         } catch (IOException ex) {
             plugin.getLogger().severe("Impossible de sauvegarder data.yml: " + ex.getMessage());
         }
@@ -1222,10 +1205,10 @@ public class GiveawayManager {
     public void getPendingView(int requestedPage, Consumer<List<String>> done) {
         if (net == null) {
             List<GiveawayDb.PendingSummary> rows = new ArrayList<>();
-            for (Map.Entry<UUID, List<PendingReward>> entry : pendingRewards.entrySet()) {
+            for (Map.Entry<UUID, List<PendingReward>> entry : pendingRewards.vue().entrySet()) {
                 Map<String, Integer> perGiveaway = new java.util.TreeMap<>();
                 for (PendingReward reward : entry.getValue()) {
-                    perGiveaway.merge(reward.giveawayId, 1, Integer::sum);
+                    perGiveaway.merge(reward.giveawayId(), 1, Integer::sum);
                 }
                 perGiveaway.forEach((id, count) -> rows.add(new GiveawayDb.PendingSummary(entry.getKey(), id, count)));
             }
@@ -1607,15 +1590,5 @@ public class GiveawayManager {
             task.cancel();
         }
         tasks.clear();
-    }
-
-    private static class PendingReward {
-        private final String giveawayId;
-        private final String commandTemplate;
-
-        private PendingReward(String giveawayId, String commandTemplate) {
-            this.giveawayId = giveawayId;
-            this.commandTemplate = commandTemplate;
-        }
     }
 }

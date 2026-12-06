@@ -75,7 +75,7 @@ Chaque gagnant (tirage et remise de la récompense à sa connexion) est écrit d
 
 ## Plusieurs serveurs de jeu
 
-Sans SHNetwork, tout est dans `data.yml` et chaque serveur tire ses giveaways.
+Sans SHNetwork, tout est dans `data.yml` et chaque serveur tire ses giveaways. Le résultat du tirage et les récompenses de chaque gagnant, connecté ou non, sont écrits dans `data.yml` avant la moindre remise, puis retirés de la file avant d'être donnés : une récompense n'est donnée qu'une fois, et un arrêt en plein tirage ne le refait pas. Une commande de récompense qui ne fait rien est signalée dans la console.
 
 Avec SHNetwork (et `reseau.actif: true`, par défaut), participants, gagnants, joueurs exclus et récompenses en attente sont dans la base MariaDB du bloc `reseau.base-de-donnees` (tables `giveaway_rounds`, `giveaway_players`, `giveaway_pending`). Tous les serveurs doivent avoir les mêmes giveaways dans `config.yml`.
 
