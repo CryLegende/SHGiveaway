@@ -869,7 +869,7 @@ public class GiveawayManager {
 
         dataConfig.set("pending-rewards", null);
         pendingRewards.serialiser().forEach((uuid, lines) -> dataConfig.set("pending-rewards." + uuid, lines));
-    
+
         dataConfig.set("history", historyEntries);
 
         try {

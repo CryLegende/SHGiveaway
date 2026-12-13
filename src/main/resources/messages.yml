@@ -45,7 +45,7 @@ no-participants:
 
 # Commande /shgiveaway (messages du staff)
 # Placeholders : %subcommands% (sous-commandes permises), %id% (identifiant du giveaway), %player%, %action%,
-# %players% et %rewards% (import), %file% et %error% (fichier illisible), %total%, %page% et %pages% (pending),
+# %file% et %error% (fichier illisible), %total%, %page% et %pages% (pending),
 # %giveaway%, %uuid% et %count% (ligne de pending).
 admin:
   no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la &cpermission &7d'utiliser cette commande."

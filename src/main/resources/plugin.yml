@@ -10,7 +10,7 @@ softdepend: [SHLogs]
 commands:
   shgiveaway:
     description: Gestion des giveaways SHGiveaway
-    usage: /shgiveaway <reload|draw|status|active|history|participants|add|remove|blacklist|import|pending>
+    usage: /shgiveaway <reload|draw|status|active|history|participants|add|remove|blacklist|pending>
 
 permissions:
   shgiveaway.admin:
@@ -26,7 +26,6 @@ permissions:
       shgiveaway.admin.add: true
       shgiveaway.admin.remove: true
       shgiveaway.admin.blacklist: true
-      shgiveaway.admin.import: true
       shgiveaway.admin.pending: true
   shgiveaway.admin.reload:
     description: Recharger config.yml et messages.yml
