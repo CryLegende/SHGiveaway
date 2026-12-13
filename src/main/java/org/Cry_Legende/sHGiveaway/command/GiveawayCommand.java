@@ -21,7 +21,7 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
 
     /** Sous-commandes, dans l'ordre d'affichage de la ligne d'usage. */
     private static final List<String> SUBCOMMANDS = List.of(
-        "reload", "draw", "status", "active", "history", "participants", "add", "remove", "blacklist", "import", "pending");
+        "reload", "draw", "status", "active", "history", "participants", "add", "remove", "blacklist", "pending");
 
     private final SHGiveaway plugin;
     private final GiveawayManager giveawayManager;
@@ -67,49 +67,42 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
         switch (sub) {
             case "reload" -> reload(sender);
             case "draw" -> draw(sender, args);
-            case "import" -> giveawayManager.importLocalData(counts -> {
-                if (counts == null) {
-                    send(sender, "import-unavailable");
-                } else {
-                    send(sender, "import-done", "%players%", String.valueOf(counts[0]), "%rewards%", String.valueOf(counts[1]));
-                }
-            });
             case "status" -> {
                 if (args.length < 2) {
                     send(sender, "status-usage");
                 } else {
-                    giveawayManager.getStatus(args[1].toLowerCase(Locale.ROOT), sender::sendMessage);
+                    sender.sendMessage(giveawayManager.getStatus(args[1].toLowerCase(Locale.ROOT)));
                 }
             }
-            case "active" -> giveawayManager.getActiveGiveawaysView(lines -> lines.forEach(sender::sendMessage));
+            case "active" -> giveawayManager.getActiveGiveawaysView().forEach(sender::sendMessage);
             case "history" -> {
                 for (String line : giveawayManager.getHistoryView(parsePage(args, 1))) {
                     sender.sendMessage(line);
                 }
             }
-            case "pending" -> giveawayManager.getPendingView(parsePage(args, 1), lines -> lines.forEach(sender::sendMessage));
+            case "pending" -> giveawayManager.getPendingView(parsePage(args, 1)).forEach(sender::sendMessage);
             case "participants" -> {
                 if (args.length < 2) {
                     send(sender, "participants-usage");
                 } else {
-                    giveawayManager.getParticipantsView(args[1].toLowerCase(Locale.ROOT), parsePage(args, 2),
-                        lines -> lines.forEach(sender::sendMessage));
+                    giveawayManager.getParticipantsView(args[1].toLowerCase(Locale.ROOT), parsePage(args, 2))
+                        .forEach(sender::sendMessage);
                 }
             }
             case "add" -> {
                 if (args.length < 3) {
                     send(sender, "add-usage");
                 } else {
-                    giveawayManager.addParticipantManually(args[1].toLowerCase(Locale.ROOT), args[2],
-                        result -> sender.sendMessage(manageResult(result, args[2], true)));
+                    sender.sendMessage(manageResult(
+                        giveawayManager.addParticipantManually(args[1].toLowerCase(Locale.ROOT), args[2]), args[2], true));
                 }
             }
             case "remove" -> {
                 if (args.length < 3) {
                     send(sender, "remove-usage");
                 } else {
-                    giveawayManager.removeParticipantManually(args[1].toLowerCase(Locale.ROOT), args[2],
-                        result -> sender.sendMessage(manageResult(result, args[2], false)));
+                    sender.sendMessage(manageResult(
+                        giveawayManager.removeParticipantManually(args[1].toLowerCase(Locale.ROOT), args[2]), args[2], false));
                 }
             }
             case "blacklist" -> blacklist(sender, args);
@@ -156,24 +149,24 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
                     send(sender, "blacklist-list-usage");
                     return;
                 }
-                giveawayManager.getBlacklistView(args[2].toLowerCase(Locale.ROOT), parsePage(args, 3),
-                    lines -> lines.forEach(sender::sendMessage));
+                giveawayManager.getBlacklistView(args[2].toLowerCase(Locale.ROOT), parsePage(args, 3))
+                    .forEach(sender::sendMessage);
             }
             case "add" -> {
                 if (args.length < 4) {
                     send(sender, "blacklist-add-usage");
                     return;
                 }
-                giveawayManager.blacklistPlayer(args[2].toLowerCase(Locale.ROOT), args[3],
-                    result -> sender.sendMessage(blacklistResult(result, args[3], true)));
+                sender.sendMessage(blacklistResult(
+                    giveawayManager.blacklistPlayer(args[2].toLowerCase(Locale.ROOT), args[3]), args[3], true));
             }
             case "remove" -> {
                 if (args.length < 4) {
                     send(sender, "blacklist-remove-usage");
                     return;
                 }
-                giveawayManager.unblacklistPlayer(args[2].toLowerCase(Locale.ROOT), args[3],
-                    result -> sender.sendMessage(blacklistResult(result, args[3], false)));
+                sender.sendMessage(blacklistResult(
+                    giveawayManager.unblacklistPlayer(args[2].toLowerCase(Locale.ROOT), args[3]), args[3], false));
             }
             default -> send(sender, "blacklist-unknown", "%action%", action);
         }

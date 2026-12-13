@@ -1,14 +1,9 @@
 package org.Cry_Legende.sHGiveaway.giveaway;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import net.milkbowl.vault.permission.Permission;
 import org.Cry_Legende.sHGiveaway.FichierAtomique;
 import org.Cry_Legende.sHGiveaway.NomsJeu;
 import org.Cry_Legende.sHGiveaway.SHGiveaway;
-import org.Cry_Legende.sHGiveaway.network.GiveawayDb;
-import org.Cry_Legende.sHGiveaway.network.NetworkGiveaways;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
@@ -21,7 +16,6 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -37,12 +31,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
-import java.util.logging.Level;
 
 public class GiveawayManager {
 
@@ -59,11 +50,6 @@ public class GiveawayManager {
     private final FileRecompenses pendingRewards = new FileRecompenses();
     private final List<String> historyEntries = new ArrayList<>();
     private BukkitTask saveTask;
-
-    // Non nul seulement avec SHNetwork : participants, gagnants et récompenses en base partagée, un seul tirage pour le réseau
-    private NetworkGiveaways net;
-    // Tirages déjà annoncés sur ce serveur (giveaway|tour), pour ne les annoncer qu'une fois
-    private final Set<String> announced = new HashSet<>();
 
     private File dataFile;
     private FileConfiguration dataConfig;
@@ -92,9 +78,6 @@ public class GiveawayManager {
         loadFormatting();
         loadDataFile();
         loadGiveaways();
-        if (net != null) {
-            syncRounds();
-        }
     }
 
     /**
@@ -106,25 +89,15 @@ public class GiveawayManager {
         giveaways.clear();
         loadFormatting();
         loadGiveaways();
-        if (net != null) {
-            syncRounds();
-        } else {
-            scheduleAll();
-        }
+        scheduleAll();
     }
 
     public void shutdown() {
         cancelAllTasks();
         saveData();
-        if (net != null) {
-            net.close();
-        }
     }
 
     public void scheduleAll() {
-        if (net != null && !net.isLeader()) {
-            return; // avec SHNetwork, seul le serveur meneur lance les tirages planifiés
-        }
         for (GiveawayDefinition giveaway : giveaways.values()) {
             GiveawayState state = getOrCreateState(giveaway.getId());
             if (!giveaway.isEnabled() || state.isDrawn()) {
@@ -150,10 +123,6 @@ public class GiveawayManager {
     }
 
     public void handleJoin(Player player) {
-        if (net != null) {
-            handleJoinNetwork(player);
-            return;
-        }
         processPendingRewards(player);
 
         for (GiveawayDefinition giveaway : giveaways.values()) {
@@ -197,11 +166,6 @@ public class GiveawayManager {
 
         GiveawayState state = getOrCreateState(giveaway.getId());
         if (state.isDrawn()) {
-            return true;
-        }
-
-        if (net != null) {
-            drawNetwork(giveaway, manual);
             return true;
         }
 
@@ -284,51 +248,8 @@ public class GiveawayManager {
             "%drawn%", plugin.message(drawn ? "admin.drawn-yes" : "admin.drawn-no"));
     }
 
-    /** Comme {@link #getStatus(String)}, avec SHNetwork les compteurs sont lus en base sans bloquer le fil principal. */
-    public void getStatus(String id, Consumer<String> done) {
-        GiveawayDefinition giveaway = net == null ? null : giveaways.get(id.toLowerCase(Locale.ROOT));
-        if (net == null || giveaway == null) {
-            done.accept(getStatus(id));
-            return;
-        }
-        String round = roundOf(giveaway);
-        net.db().async(() -> {
-            GiveawayDb db = net.db();
-            GiveawayDb.RoundRow row = db.readRound(giveaway.getId());
-            return formatStatus(giveaway.getId(),
-                db.count(giveaway.getId(), round, GiveawayDb.PARTICIPANT),
-                db.count(giveaway.getId(), GiveawayDb.ALL_ROUNDS, GiveawayDb.BLACKLIST),
-                db.count(giveaway.getId(), round, GiveawayDb.WINNER),
-                row != null && row.drawn());
-        }).whenComplete((line, error) -> net.bus().sync(() -> done.accept(error != null ? databaseError(error) : line)));
-    }
-
     public List<String> getActiveGiveawaysView() {
         return buildActiveView(giveaway -> getOrCreateState(giveaway.getId()).getParticipants().size());
-    }
-
-    /** Comme {@link #getActiveGiveawaysView()}, avec SHNetwork les participants sont comptés en base. */
-    public void getActiveGiveawaysView(Consumer<List<String>> done) {
-        if (net == null) {
-            done.accept(getActiveGiveawaysView());
-            return;
-        }
-        LocalDateTime now = LocalDateTime.now(zoneId);
-        List<GiveawayDefinition> active = new ArrayList<>();
-        for (GiveawayDefinition giveaway : giveaways.values()) {
-            if (giveaway.isEnabled() && !getOrCreateState(giveaway.getId()).isDrawn() && !now.isAfter(giveaway.getDrawAt())) {
-                active.add(giveaway);
-            }
-        }
-        net.db().async(() -> {
-            Map<String, Integer> counts = new HashMap<>();
-            for (GiveawayDefinition giveaway : active) {
-                counts.put(giveaway.getId(), net.db().count(giveaway.getId(), roundOf(giveaway), GiveawayDb.PARTICIPANT));
-            }
-            return counts;
-        }).whenComplete((counts, error) -> net.bus().sync(() -> done.accept(error != null
-            ? List.of(databaseError(error))
-            : buildActiveView(giveaway -> counts.getOrDefault(giveaway.getId(), 0)))));
     }
 
     private List<String> buildActiveView(java.util.function.ToIntFunction<GiveawayDefinition> participants) {
@@ -405,45 +326,6 @@ public class GiveawayManager {
         }
         GiveawayState state = getOrCreateState(giveaway.getId());
         return buildUuidListView(plugin.message("admin.list-title-blacklist"), giveaway.getId(), state.getBlacklisted(), page);
-    }
-
-    /** Comme {@link #getParticipantsView(String, int)}, avec SHNetwork la page est lue en base. */
-    public void getParticipantsView(String id, int page, Consumer<List<String>> done) {
-        if (net == null) {
-            done.accept(getParticipantsView(id, page));
-            return;
-        }
-        networkUuidListView(plugin.message("admin.list-title-participants"), id, GiveawayDb.PARTICIPANT, page, done);
-    }
-
-    /** Comme {@link #getBlacklistView(String, int)}, avec SHNetwork la page est lue en base. */
-    public void getBlacklistView(String id, int page, Consumer<List<String>> done) {
-        if (net == null) {
-            done.accept(getBlacklistView(id, page));
-            return;
-        }
-        networkUuidListView(plugin.message("admin.list-title-blacklist"), id, GiveawayDb.BLACKLIST, page, done);
-    }
-
-    private void networkUuidListView(String title, String id, String kind, int requestedPage, Consumer<List<String>> done) {
-        GiveawayDefinition giveaway = giveaways.get(id.toLowerCase(Locale.ROOT));
-        if (giveaway == null) {
-            done.accept(List.of(plugin.message("admin.not-found-id", "%id%", id)));
-            return;
-        }
-        int pageSize = 10;
-        String round = GiveawayDb.BLACKLIST.equals(kind) ? GiveawayDb.ALL_ROUNDS : roundOf(giveaway);
-        net.db().async(() -> {
-            int total = net.db().count(giveaway.getId(), round, kind);
-            int maxPage = Math.max(1, (int) Math.ceil(total / (double) pageSize));
-            int page = Math.min(Math.max(1, requestedPage), maxPage);
-            return new UuidPage(total, page, maxPage, net.db().page(giveaway.getId(), round, kind, (page - 1) * pageSize, pageSize));
-        }).whenComplete((shown, error) -> net.bus().sync(() -> done.accept(error != null
-            ? List.of(databaseError(error))
-            : formatUuidListView(title, giveaway.getId(), shown.total(), shown.page(), shown.maxPage(), shown.uuids()))));
-    }
-
-    private record UuidPage(int total, int page, int maxPage, List<UUID> uuids) {
     }
 
     public AdminEditResult addParticipantManually(String id, String target) {
@@ -535,125 +417,6 @@ public class GiveawayManager {
         return AdminEditResult.SUCCESS;
     }
 
-    /** Opération d'administration sur un joueur et un giveaway, avec SHNetwork : exécutée en base. */
-    private interface NetworkEdit {
-        AdminEditResult run(GiveawayDefinition giveaway, String round, UUID uuid) throws java.sql.SQLException;
-    }
-
-    public void addParticipantManually(String id, String target, Consumer<AdminEditResult> done) {
-        if (net == null) {
-            done.accept(addParticipantManually(id, target));
-            return;
-        }
-        networkEdit(id, target, done, (giveaway, round, uuid) -> {
-            if (net.db().has(giveaway.getId(), GiveawayDb.ALL_ROUNDS, GiveawayDb.BLACKLIST, uuid)) {
-                return AdminEditResult.BLACKLISTED;
-            }
-            return net.db().add(giveaway.getId(), round, GiveawayDb.PARTICIPANT, uuid) ? AdminEditResult.SUCCESS : AdminEditResult.ALREADY_PRESENT;
-        });
-    }
-
-    public void removeParticipantManually(String id, String target, Consumer<AdminEditResult> done) {
-        if (net == null) {
-            done.accept(removeParticipantManually(id, target));
-            return;
-        }
-        networkEdit(id, target, done, (giveaway, round, uuid) -> {
-            if (!net.db().remove(giveaway.getId(), round, GiveawayDb.PARTICIPANT, uuid)) {
-                return AdminEditResult.NOT_PRESENT;
-            }
-            net.db().remove(giveaway.getId(), round, GiveawayDb.NOTIFIED, uuid);
-            return AdminEditResult.SUCCESS;
-        });
-    }
-
-    public void blacklistPlayer(String id, String target, Consumer<AdminEditResult> done) {
-        if (net == null) {
-            done.accept(blacklistPlayer(id, target));
-            return;
-        }
-        networkEdit(id, target, done, (giveaway, round, uuid) -> {
-            if (!net.db().add(giveaway.getId(), GiveawayDb.ALL_ROUNDS, GiveawayDb.BLACKLIST, uuid)) {
-                return AdminEditResult.ALREADY_BLACKLISTED;
-            }
-            net.db().remove(giveaway.getId(), round, GiveawayDb.PARTICIPANT, uuid);
-            net.db().remove(giveaway.getId(), round, GiveawayDb.NOTIFIED, uuid);
-            return AdminEditResult.SUCCESS;
-        });
-    }
-
-    public void unblacklistPlayer(String id, String target, Consumer<AdminEditResult> done) {
-        if (net == null) {
-            done.accept(unblacklistPlayer(id, target));
-            return;
-        }
-        networkEdit(id, target, done, (giveaway, round, uuid) ->
-            net.db().remove(giveaway.getId(), GiveawayDb.ALL_ROUNDS, GiveawayDb.BLACKLIST, uuid) ? AdminEditResult.SUCCESS : AdminEditResult.NOT_BLACKLISTED);
-    }
-
-    private void networkEdit(String id, String target, Consumer<AdminEditResult> done, NetworkEdit edit) {
-        GiveawayDefinition giveaway = giveaways.get(id.toLowerCase(Locale.ROOT));
-        if (giveaway == null) {
-            done.accept(AdminEditResult.GIVEAWAY_NOT_FOUND);
-            return;
-        }
-        String round = roundOf(giveaway);
-        net.db().async(() -> {
-            UUID uuid = resolveTargetNetwork(target);
-            return uuid == null ? AdminEditResult.PLAYER_NOT_FOUND : edit.run(giveaway, round, uuid);
-        }).whenComplete((result, error) -> net.bus().sync(() -> {
-            if (error != null) {
-                plugin.getLogger().log(Level.SEVERE, "Modification du giveaway " + id + " impossible, base partagée injoignable.", error);
-                done.accept(AdminEditResult.PLAYER_NOT_FOUND);
-                return;
-            }
-            done.accept(result);
-        }));
-    }
-
-    /**
-     * Joueur visé par une commande d'administration, avec SHNetwork : un UUID, un joueur connecté sur le réseau, un
-     * compte connu de la table des comptes ({@code reseau.table-comptes}), sinon un joueur déjà venu sur ce serveur.
-     * Bloque : hors du fil principal.
-     */
-    private UUID resolveTargetNetwork(String target) {
-        if (target == null || target.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(target);
-        } catch (IllegalArgumentException ignored) {
-        }
-        Optional<UUID> online = net.bus().onlineUuid(target);
-        if (online.isPresent()) {
-            return online.get();
-        }
-        String table = net.accountsTable();
-        if (table != null && !table.isBlank()) {
-            try {
-                String known = net.db().knownName(table, target.toLowerCase(Locale.ROOT));
-                return known == null ? null : offlineUuid(known);
-            } catch (java.sql.SQLException e) {
-                plugin.getLogger().warning("Table des comptes " + table + " illisible, joueurs retrouvés sur ce serveur seulement : " + e.getMessage());
-            }
-        }
-        OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(target);
-        if (cached == null || cached.getName() == null || !(cached.hasPlayedBefore() || cached.isOnline())) {
-            return null;
-        }
-        return offlineUuid(cached.getName());
-    }
-
-    /** UUID « hors ligne » d'un pseudo, celui de tout le réseau (pas de recherche Mojang). */
-    private static UUID offlineUuid(String name) {
-        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
-    }
-
-    private String databaseError(Throwable error) {
-        plugin.getLogger().log(Level.WARNING, "Base partagée des giveaways injoignable.", error);
-        return plugin.message("admin.database-error");
-    }
-
     public String color(String input) {
         return org.bukkit.ChatColor.translateAlternateColorCodes('&', input);
     }
@@ -714,12 +477,6 @@ public class GiveawayManager {
         }
 
         GiveawayState state = new GiveawayState();
-        if (net != null) {
-            // Avec SHNetwork, participants et gagnants sont en base : l'état d'ici ne garde que le tour et « tiré »
-            states.put(id, state);
-            return state;
-        }
-
         List<String> participants = dataConfig.getStringList("giveaways." + id + ".participants");
         for (String raw : participants) {
             try {
@@ -759,9 +516,6 @@ public class GiveawayManager {
     }
 
     private void ensureRoundState(GiveawayDefinition definition, GiveawayState state) {
-        if (net != null) {
-            return; // le tour est lu en base par syncRounds
-        }
         String currentRoundKey = definition.getRoundKey();
         if (currentRoundKey == null) {
             currentRoundKey = "";
@@ -891,15 +645,10 @@ public class GiveawayManager {
     }
 
     /**
-     * Donne au joueur ce qui l'attend. En mode local, la file est retirée puis écrite dans data.yml avant la remise :
-     * un arrêt entre les deux ne redonne pas la même récompense (en mode réseau, la base fait la même chose par son
-     * {@code DELETE}).
+     * Donne au joueur ce qui l'attend. La file est retirée puis écrite dans data.yml avant la remise :
+     * un arrêt entre les deux ne redonne pas la même récompense.
      */
     private void deliverQueued(Player player, boolean logDelivery) {
-        if (net != null) {
-            claimPendingRewards(player, logDelivery);
-            return;
-        }
         List<PendingReward> queue = pendingRewards.reclamer(player.getUniqueId());
         if (queue.isEmpty()) {
             return;
@@ -1070,9 +819,7 @@ public class GiveawayManager {
         }
 
         dataConfig = YamlConfiguration.loadConfiguration(dataFile);
-        if (net == null) {
-            loadPendingRewards();
-        }
+        loadPendingRewards();
         loadHistory();
     }
 
@@ -1108,24 +855,21 @@ public class GiveawayManager {
             saveTask.cancel();
             saveTask = null;
         }
-        if (net == null) {
-            for (Map.Entry<String, GiveawayState> entry : states.entrySet()) {
-                String id = entry.getKey();
-                GiveawayState state = entry.getValue();
+        for (Map.Entry<String, GiveawayState> entry : states.entrySet()) {
+            String id = entry.getKey();
+            GiveawayState state = entry.getValue();
 
-                dataConfig.set("giveaways." + id + ".participants", stringifySet(state.getParticipants()));
-                dataConfig.set("giveaways." + id + ".winners", stringifySet(state.getWinners()));
-                dataConfig.set("giveaways." + id + ".notified", stringifySet(state.getNotified()));
-                dataConfig.set("giveaways." + id + ".blacklisted", stringifySet(state.getBlacklisted()));
-                dataConfig.set("giveaways." + id + ".round-key", state.getRoundKey());
-                dataConfig.set("giveaways." + id + ".drawn", state.isDrawn());
-            }
-
-            dataConfig.set("pending-rewards", null);
-            pendingRewards.serialiser().forEach((uuid, lines) -> dataConfig.set("pending-rewards." + uuid, lines));
+            dataConfig.set("giveaways." + id + ".participants", stringifySet(state.getParticipants()));
+            dataConfig.set("giveaways." + id + ".winners", stringifySet(state.getWinners()));
+            dataConfig.set("giveaways." + id + ".notified", stringifySet(state.getNotified()));
+            dataConfig.set("giveaways." + id + ".blacklisted", stringifySet(state.getBlacklisted()));
+            dataConfig.set("giveaways." + id + ".round-key", state.getRoundKey());
+            dataConfig.set("giveaways." + id + ".drawn", state.isDrawn());
         }
-        // Avec SHNetwork, seul l'historique reste dans data.yml : le reste est en base, et ce qui y était avant
-        // (participants, récompenses en attente) est gardé tel quel pour /shgiveaway import
+
+        dataConfig.set("pending-rewards", null);
+        pendingRewards.serialiser().forEach((uuid, lines) -> dataConfig.set("pending-rewards." + uuid, lines));
+    
         dataConfig.set("history", historyEntries);
 
         try {
@@ -1202,27 +946,23 @@ public class GiveawayManager {
     }
 
     /** Récompenses de gagnants pas encore données : un joueur et un giveaway par ligne, 10 lignes par page. */
-    public void getPendingView(int requestedPage, Consumer<List<String>> done) {
-        if (net == null) {
-            List<GiveawayDb.PendingSummary> rows = new ArrayList<>();
-            for (Map.Entry<UUID, List<PendingReward>> entry : pendingRewards.vue().entrySet()) {
-                Map<String, Integer> perGiveaway = new java.util.TreeMap<>();
-                for (PendingReward reward : entry.getValue()) {
-                    perGiveaway.merge(reward.giveawayId(), 1, Integer::sum);
-                }
-                perGiveaway.forEach((id, count) -> rows.add(new GiveawayDb.PendingSummary(entry.getKey(), id, count)));
+    public List<String> getPendingView(int requestedPage) {
+        List<PendingSummary> rows = new ArrayList<>();
+        for (Map.Entry<UUID, List<PendingReward>> entry : pendingRewards.vue().entrySet()) {
+            Map<String, Integer> perGiveaway = new java.util.TreeMap<>();
+            for (PendingReward reward : entry.getValue()) {
+                perGiveaway.merge(reward.giveawayId(), 1, Integer::sum);
             }
-            rows.sort(Comparator.comparing(GiveawayDb.PendingSummary::giveawayId).thenComparing(row -> row.uuid().toString()));
-            done.accept(formatPendingView(rows, requestedPage));
-            return;
+            perGiveaway.forEach((id, count) -> rows.add(new PendingSummary(entry.getKey(), id, count)));
         }
-        net.db().async(() -> net.db().pendingSummary())
-            .whenComplete((rows, error) -> net.bus().sync(() -> done.accept(error != null
-                ? List.of(databaseError(error))
-                : formatPendingView(rows, requestedPage))));
+        rows.sort(Comparator.comparing(PendingSummary::giveawayId).thenComparing(row -> row.uuid().toString()));
+        return formatPendingView(rows, requestedPage);
     }
 
-    private List<String> formatPendingView(List<GiveawayDb.PendingSummary> rows, int requestedPage) {
+    private record PendingSummary(UUID uuid, String giveawayId, int count) {
+    }
+
+    private List<String> formatPendingView(List<PendingSummary> rows, int requestedPage) {
         int pageSize = 10;
         int total = rows.size();
         int maxPage = Math.max(1, (int) Math.ceil(total / (double) pageSize));
@@ -1234,348 +974,12 @@ public class GiveawayManager {
             lines.add(plugin.message("admin.pending-empty"));
             return lines;
         }
-        for (GiveawayDb.PendingSummary row : rows.subList((page - 1) * pageSize, Math.min(total, page * pageSize))) {
+        for (PendingSummary row : rows.subList((page - 1) * pageSize, Math.min(total, page * pageSize))) {
             OfflinePlayer player = Bukkit.getOfflinePlayer(row.uuid());
             lines.add(plugin.message("admin.pending-line", "%player%", player.getName() == null ? plugin.message("admin.unknown-name") : player.getName(),
                 "%uuid%", row.uuid().toString(), "%giveaway%", row.giveawayId(), "%count%", String.valueOf(row.count())));
         }
         return lines;
-    }
-
-    // ------------------------------------------------------------------ mode réseau (SHNetwork)
-
-    /**
-     * Passe en mode réseau : participants, gagnants et récompenses en attente sont en base partagée, le bus annonce
-     * les tirages et le serveur meneur lance les tirages planifiés. À appeler avant {@link #load()}.
-     */
-    public void useNetwork(NetworkGiveaways network) {
-        this.net = network;
-        network.bus().listen(network.channel(), this::onNetMessage, true);
-        network.candidate(this::syncRounds, this::cancelAllTasks);
-    }
-
-    private static String roundOf(GiveawayDefinition giveaway) {
-        return giveaway.getRoundKey() == null ? "" : giveaway.getRoundKey();
-    }
-
-    /**
-     * Lit en base le tour de chaque giveaway (le crée, ou passe au tour de la config si la date de tirage a changé),
-     * puis, sur le serveur meneur, planifie les tirages. Appelée au chargement et quand ce serveur devient meneur.
-     */
-    private void syncRounds() {
-        List<GiveawayDefinition> definitions = new ArrayList<>(giveaways.values());
-        // Tirages déjà faits avant le mode réseau (data.yml) : un tour créé en base à leur place est déjà tiré
-        Map<String, Boolean> legacyDrawn = new HashMap<>();
-        for (GiveawayDefinition giveaway : definitions) {
-            String path = "giveaways." + giveaway.getId();
-            legacyDrawn.put(giveaway.getId(), dataConfig.getBoolean(path + ".drawn", false)
-                && roundOf(giveaway).equals(dataConfig.getString(path + ".round-key", "")));
-        }
-        net.db().async(() -> {
-            Map<String, GiveawayDb.RoundRow> rows = new HashMap<>();
-            for (GiveawayDefinition giveaway : definitions) {
-                rows.put(giveaway.getId(), net.db().syncRound(giveaway.getId(), roundOf(giveaway), legacyDrawn.get(giveaway.getId())));
-            }
-            return rows;
-        }).whenComplete((rows, error) -> net.bus().sync(() -> {
-            if (error != null) {
-                plugin.getLogger().log(Level.SEVERE, "Tours des giveaways illisibles dans la base partagée.", error);
-                return;
-            }
-            for (GiveawayDefinition giveaway : definitions) {
-                if (giveaways.get(giveaway.getId()) != giveaway) {
-                    continue; // config rechargée entre-temps
-                }
-                GiveawayState state = getOrCreateState(giveaway.getId());
-                GiveawayDb.RoundRow row = rows.get(giveaway.getId());
-                state.setRoundKey(row.roundKey());
-                state.setDrawn(row.drawn());
-            }
-            scheduleAll();
-        }));
-    }
-
-    private record JoinMessage(GiveawayDefinition giveaway, String path, String soundPath) {
-    }
-
-    /**
-     * Connexion d'un joueur, avec SHNetwork : participation et message « une seule fois » décidés en base, quel que
-     * soit le serveur où il se connecte. Les conditions (permissions, temps de jeu) sont jugées ici, sur le fil principal.
-     */
-    private void handleJoinNetwork(Player player) {
-        processPendingRewards(player);
-
-        LocalDateTime now = LocalDateTime.now(zoneId);
-        List<GiveawayDefinition> active = new ArrayList<>();
-        Map<String, Boolean> eligible = new HashMap<>();
-        for (GiveawayDefinition giveaway : giveaways.values()) {
-            GiveawayState state = getOrCreateState(giveaway.getId());
-            if (!giveaway.isEnabled() || state.isDrawn() || now.isAfter(giveaway.getDrawAt())) {
-                continue;
-            }
-            active.add(giveaway);
-            eligible.put(giveaway.getId(), isEligibleOnJoin(player, giveaway));
-        }
-        if (active.isEmpty()) {
-            return;
-        }
-
-        UUID uuid = player.getUniqueId();
-        net.db().async(() -> {
-            GiveawayDb db = net.db();
-            List<GiveawayDb.Entry> entries = db.entriesOf(uuid);
-            List<JoinMessage> messages = new ArrayList<>();
-            for (GiveawayDefinition giveaway : active) {
-                String id = giveaway.getId();
-                String round = roundOf(giveaway);
-                if (entries.contains(new GiveawayDb.Entry(id, GiveawayDb.ALL_ROUNDS, GiveawayDb.BLACKLIST))) {
-                    continue;
-                }
-
-                boolean participant = entries.contains(new GiveawayDb.Entry(id, round, GiveawayDb.PARTICIPANT));
-                if (!participant && eligible.get(id)) {
-                    db.add(id, round, GiveawayDb.PARTICIPANT, uuid);
-                    if (giveaway.isAnnounceOnJoin() && db.add(id, round, GiveawayDb.NOTIFIED, uuid)) {
-                        messages.add(new JoinMessage(giveaway, "join-added", "sounds.join-added"));
-                    }
-                    continue;
-                }
-
-                if (participant && giveaway.isAnnounceOnJoin() && db.add(id, round, GiveawayDb.NOTIFIED, uuid)) {
-                    messages.add(new JoinMessage(giveaway, "join-already", "sounds.join-already"));
-                }
-            }
-            return messages;
-        }).whenComplete((messages, error) -> net.bus().sync(() -> {
-            if (error != null) {
-                plugin.getLogger().log(Level.SEVERE, "Participation de " + player.getName() + " impossible, base partagée injoignable.", error);
-                return;
-            }
-            for (JoinMessage message : messages) {
-                scheduleJoinMessage(player, message.giveaway(), message.path(), message.soundPath());
-            }
-        }));
-    }
-
-    /**
-     * Tirage, avec SHNetwork : la base désigne le seul serveur qui tire (le premier qui passe {@code drawn} de 0 à 1) ;
-     * celui-là publie le résultat, tous les serveurs l'annoncent. Un échec laisse le giveaway à tirer et, pour un tirage
-     * planifié, le meneur réessaie une minute plus tard.
-     */
-    private void drawNetwork(GiveawayDefinition giveaway, boolean manual) {
-        Set<UUID> excluded = new HashSet<>();
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (!isEligibleAtDraw(online, giveaway)) {
-                excluded.add(online.getUniqueId());
-            }
-        }
-        String round = roundOf(giveaway);
-        net.db().async(() -> net.db().draw(giveaway.getId(), round, giveaway.getWinnersCount(), excluded, giveaway.getRewardCommands()))
-            .whenComplete((outcome, error) -> net.bus().sync(() -> {
-                if (error != null) {
-                    plugin.getLogger().log(Level.SEVERE, "Tirage du giveaway " + giveaway.getId() + " impossible, base partagée injoignable.", error);
-                    if (!manual && net.isLeader()) {
-                        cancelTask(giveaway.getId());
-                        tasks.put(giveaway.getId(), Bukkit.getScheduler().runTaskLater(plugin, () -> draw(giveaway.getId(), false), 1200L));
-                    }
-                    return;
-                }
-                if (!outcome.claimed()) {
-                    // Un autre serveur a tiré avant : son annonce arrive par le bus
-                    getOrCreateState(giveaway.getId()).setDrawn(true);
-                    cancelTask(giveaway.getId());
-                    return;
-                }
-                publishDraw(giveaway, round, outcome.winners());
-                if (manual) {
-                    plugin.getLogger().info("Giveaway " + giveaway.getId() + " tiré manuellement.");
-                }
-            }));
-    }
-
-    private String nameOf(UUID uuid) {
-        Optional<String> online = net.bus().onlineName(uuid);
-        if (online.isPresent()) {
-            return online.get();
-        }
-        String known = Bukkit.getOfflinePlayer(uuid).getName();
-        return known == null ? uuid.toString() : known;
-    }
-
-    private void publishDraw(GiveawayDefinition giveaway, String round, List<UUID> winners) {
-        JsonObject message = new JsonObject();
-        message.addProperty("event", "draw");
-        message.addProperty("id", giveaway.getId());
-        message.addProperty("round", round);
-        JsonArray list = new JsonArray();
-        for (UUID uuid : winners) {
-            String name = nameOf(uuid);
-            JsonObject winner = new JsonObject();
-            winner.addProperty("uuid", uuid.toString());
-            winner.addProperty("name", name);
-            list.add(winner);
-            boolean online = net.bus().onlineName(uuid).isPresent();
-            ActionLog.write(plugin, WINNERS_LOG_FILE, "DRAW | giveaway=" + giveaway.getId() + " | winner=" + name + "(" + uuid + ") | delivery=" + (online ? "immediate" : "queued_on_login"));
-        }
-        message.add("winners", list);
-        net.bus().publish(net.channel(), message);
-    }
-
-    /** Fil principal : message du bus. */
-    private void onNetMessage(JsonObject o) {
-        try {
-            JsonElement event = o.get("event");
-            if (event != null && "draw".equals(event.getAsString())) {
-                onDraw(o);
-            }
-        } catch (RuntimeException e) {
-            plugin.getLogger().warning("Message illisible sur " + net.channel() + " : " + e);
-        }
-    }
-
-    /** Tirage annoncé par le serveur qui l'a fait : annonce, sons, historique, récompenses des gagnants connectés ici. */
-    private void onDraw(JsonObject o) {
-        String id = o.get("id").getAsString();
-        String round = o.get("round").getAsString();
-        GiveawayDefinition giveaway = giveaways.get(id);
-        if (giveaway == null || !roundOf(giveaway).equals(round) || !announced.add(id + "|" + round)) {
-            return;
-        }
-
-        getOrCreateState(id).setDrawn(true);
-        cancelTask(id);
-
-        List<UUID> uuids = new ArrayList<>();
-        List<String> names = new ArrayList<>();
-        for (JsonElement element : o.getAsJsonArray("winners")) {
-            JsonObject winner = element.getAsJsonObject();
-            uuids.add(UUID.fromString(winner.get("uuid").getAsString()));
-            names.add(winner.get("name").getAsString());
-        }
-
-        if (uuids.isEmpty()) {
-            broadcastList("no-participants", giveaway, null, null, 0);
-            playConfiguredSoundForAll("sounds.no-participants");
-            return;
-        }
-
-        String winnersText = String.join(", ", names);
-        for (String line : plugin.getMessages().getStringList("winner-announcement")) {
-            Bukkit.broadcastMessage(color(applyPlaceholdersNamed(line, giveaway, names.get(0), winnersText, names.size())));
-        }
-        playConfiguredSoundForAll("sounds.winner-announcement", new HashSet<>(uuids));
-        appendHistoryEntry(giveaway, winnersText, names.size());
-        saveData();
-
-        for (UUID uuid : uuids) {
-            Player winner = Bukkit.getPlayer(uuid);
-            if (winner != null) {
-                claimPendingRewards(winner, false);
-            }
-        }
-    }
-
-    /**
-     * Réclame en base les récompenses en attente du joueur, une seule fois même si deux serveurs réclament en même
-     * temps, puis les lui donne. S'il est parti entre-temps, elles sont remises en attente.
-     */
-    private void claimPendingRewards(Player player, boolean logDelivery) {
-        UUID uuid = player.getUniqueId();
-        net.db().async(() -> net.db().claimPending(uuid)).whenComplete((rows, error) -> net.bus().sync(() -> {
-            if (error != null) {
-                plugin.getLogger().log(Level.SEVERE, "Récompenses en attente de " + player.getName() + " illisibles, base partagée injoignable.", error);
-                return;
-            }
-            if (rows.isEmpty()) {
-                return;
-            }
-            Player online = Bukkit.getPlayer(uuid);
-            if (online == null) {
-                net.db().async(() -> {
-                    net.db().requeue(uuid, rows);
-                    return null;
-                }).exceptionally(failure -> {
-                    plugin.getLogger().log(Level.SEVERE, "Récompenses de " + uuid + " non remises en attente : " + rows, failure);
-                    return null;
-                });
-                return;
-            }
-            List<PendingReward> queue = new ArrayList<>();
-            for (GiveawayDb.PendingRow row : rows) {
-                queue.add(new PendingReward(row.giveawayId(), row.command()));
-            }
-            deliverRewards(online, queue, logDelivery);
-        }));
-    }
-
-    /**
-     * Reprend dans la base partagée ce que data.yml gardait avant le mode réseau : participants, gagnants, joueurs
-     * prévenus, joueurs exclus, tirages faits et récompenses en attente. Peut être relancée sans rien compter deux fois.
-     *
-     * @param done reçoit {lignes de joueurs reprises, récompenses reprises}, ou null en cas d'échec
-     */
-    public void importLocalData(Consumer<int[]> done) {
-        if (net == null) {
-            done.accept(null);
-            return;
-        }
-        List<String[]> players = new ArrayList<>();
-        List<String[]> pending = new ArrayList<>();
-        List<String[]> drawn = new ArrayList<>();
-        Map<String, String> rounds = new HashMap<>();
-
-        ConfigurationSection section = dataConfig.getConfigurationSection("giveaways");
-        if (section != null) {
-            for (String id : section.getKeys(false)) {
-                String path = "giveaways." + id;
-                String round = dataConfig.getString(path + ".round-key", "");
-                rounds.put(id, round);
-                addImportRows(players, id, round, GiveawayDb.PARTICIPANT, dataConfig.getStringList(path + ".participants"));
-                addImportRows(players, id, round, GiveawayDb.WINNER, dataConfig.getStringList(path + ".winners"));
-                addImportRows(players, id, round, GiveawayDb.NOTIFIED, dataConfig.getStringList(path + ".notified"));
-                addImportRows(players, id, GiveawayDb.ALL_ROUNDS, GiveawayDb.BLACKLIST, dataConfig.getStringList(path + ".blacklisted"));
-                if (dataConfig.getBoolean(path + ".drawn", false)) {
-                    drawn.add(new String[]{id, round});
-                }
-            }
-        }
-
-        ConfigurationSection queued = dataConfig.getConfigurationSection("pending-rewards");
-        if (queued != null) {
-            for (String rawUuid : queued.getKeys(false)) {
-                try {
-                    UUID.fromString(rawUuid);
-                } catch (IllegalArgumentException e) {
-                    continue;
-                }
-                Map<String, Integer> next = new HashMap<>();
-                for (String entry : dataConfig.getStringList("pending-rewards." + rawUuid)) {
-                    String[] parts = entry.split("\\|\\|", 2);
-                    if (parts.length == 2) {
-                        int seq = next.merge(parts[0], 1, Integer::sum) - 1;
-                        pending.add(new String[]{rawUuid, parts[0], rounds.getOrDefault(parts[0], ""), String.valueOf(seq), parts[1]});
-                    }
-                }
-            }
-        }
-
-        net.db().async(() -> net.db().importRows(players, pending, drawn)).whenComplete((counts, error) -> net.bus().sync(() -> {
-            if (error != null) {
-                plugin.getLogger().log(Level.SEVERE, "Reprise de data.yml impossible.", error);
-                done.accept(null);
-                return;
-            }
-            done.accept(counts);
-        }));
-    }
-
-    private static void addImportRows(List<String[]> rows, String giveawayId, String round, String kind, List<String> uuids) {
-        for (String raw : uuids) {
-            try {
-                rows.add(new String[]{giveawayId, round, kind, UUID.fromString(raw).toString()});
-            } catch (IllegalArgumentException ignored) {
-            }
-        }
     }
 
     private void cancelTask(String id) {

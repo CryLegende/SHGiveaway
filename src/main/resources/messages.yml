@@ -50,7 +50,7 @@ no-participants:
 admin:
   no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la &cpermission &7d'utiliser cette commande."
   usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway &7<&e%subcommands%&7>"
-  reloaded: "&7&l« &a&lSH &8&l» &7Configuration de SHGiveaway &arechargée&7. Le bloc &ereseau &7demande un redémarrage."
+  reloaded: "&7&l« &a&lSH &8&l» &7Configuration de SHGiveaway &arechargée&7."
   reload-failed: "&7&l« &c&lSH &8&l» &7Rechargement annulé : &c%file% &7est illisible (&c%error%&7). L'ancienne configuration est gardée."
   draw-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway draw <id>"
   draw-not-found: "&7&l« &c&lSH &8&l» &7Giveaway introuvable : &c%id%&7."
@@ -64,8 +64,6 @@ admin:
   blacklist-add-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway blacklist add <id> <joueur|uuid>"
   blacklist-remove-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway blacklist remove <id> <joueur|uuid>"
   blacklist-unknown: "&7&l« &c&lSH &8&l» &7Action blacklist inconnue : &c%action%&7."
-  import-unavailable: "&7&l« &c&lSH &8&l» &7Reprise impossible : elle demande le mode réseau (SHNetwork), voir la console."
-  import-done: "&7&l« &a&lSH &8&l» &7Reprise terminée : &a%players% &7lignes de joueurs et &a%rewards% &7récompenses en attente ajoutées."
   giveaway-not-found: "&7&l« &c&lSH &8&l» &7Giveaway introuvable."
   player-not-found: "&7&l« &c&lSH &8&l» &7Joueur introuvable (ou jamais connecté)."
   add-success: "&7&l« &a&lSH &8&l» &7Joueur &a%player% &7ajouté avec succès."
@@ -83,8 +81,6 @@ admin:
   pending-line: "&8• &e%player% &7(%uuid%) &8» &f%giveaway% &7x&e%count%"
   # Pseudo affiché pour un joueur jamais venu (pending, participants, blacklist list).
   unknown-name: "unknown"
-  # Erreur de la base partagée (mode réseau).
-  database-error: "&7&l« &c&lSH &8&l» &cBase partagée injoignable."
   # Giveaway inconnu pour status, participants et blacklist list. %id% = identifiant tapé.
   not-found-id: "&7&l« &6&lSH &8&l» &cGiveaway introuvable : &e%id%"
   # Ligne de /shgiveaway status. %drawn% = drawn-yes ou drawn-no ci-dessous.
