@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHGiveaway.giveaway;
 
+import java.util.function.Function;
 import net.milkbowl.vault.permission.Permission;
 import org.Cry_Legende.sHGiveaway.FichierAtomique;
 import org.Cry_Legende.sHGiveaway.NomsJeu;
@@ -899,7 +900,7 @@ public class GiveawayManager {
         } catch (IllegalArgumentException ignored) {
         }
 
-        OfflinePlayer player = Bukkit.getOfflinePlayer(target);
+        OfflinePlayer player = joueur(target);
         if (player == null) {
             return null;
         }
@@ -907,6 +908,23 @@ public class GiveawayManager {
             return null;
         }
         return player;
+    }
+
+    /**
+     * Joueur désigné par un pseudo tapé. Les UUID hors ligne dépendent des majuscules : joueur connecté à ce nom, sinon
+     * joueur déjà venu (majuscules ignorées dans les deux cas), sinon le nom tel qu'il est tapé.
+     */
+    @SuppressWarnings("deprecation")
+    static OfflinePlayer joueur(String nom) {
+        return premier(nom, Bukkit::getPlayerExact, Bukkit::getOfflinePlayerIfCached, Bukkit::getOfflinePlayer);
+    }
+
+    /** Première source qui connaît le nom ; la dernière répond toujours. */
+    static <T> T premier(String nom, Function<String, ? extends T> connecte, Function<String, ? extends T> dejaVenu,
+                         Function<String, ? extends T> tape) {
+        T joueur = connecte.apply(nom);
+        if (joueur == null) joueur = dejaVenu.apply(nom);
+        return joueur != null ? joueur : tape.apply(nom);
     }
 
     private List<String> buildUuidListView(String title, String giveawayId, Set<UUID> source, int requestedPage) {

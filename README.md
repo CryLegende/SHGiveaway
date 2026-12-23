@@ -41,6 +41,8 @@ Racine d'administration `/shgiveaway` (aucun alias). Chaque sous-commande a sa p
 | `/shgiveaway blacklist list <id> [page]` | — | Liste les joueurs exclus d'un giveaway. | `shgiveaway.admin.blacklist` |
 | `/shgiveaway pending [page]` | — | Récompenses de gagnants pas encore données (joueur, giveaway, nombre). | `shgiveaway.admin.pending` |
 
+Les pseudos tapés sont reconnus sans tenir compte des majuscules (joueur connecté, ou déjà venu).
+
 ## Permissions
 
 | Permission | Description | Par défaut |
