@@ -1,26 +1,48 @@
 # Messages de SHGiveaway. Codes couleur &. Les messages aux joueurs sont des listes : une ligne par élément.
-# Placeholders : %giveaway_id%, %prize%, %amount% (nombre de gagnants), %draw_date%, %draw_time%, %winner%, %winners%,
-# %winner_count%.
+# Placeholders : %giveaway_id%, %prize%, %amount% (nombre de gagnants), %amount_text% (« 3 gagnants »), %draw_date%,
+# %draw_time%, %time_left% (« 2 jours et 3 heures »), %participants% (nombre d'inscrits), %participants_text%
+# (« 128 participants »), %winner%, %winners%, %winner_count%.
 
 # Joueur inscrit à sa connexion.
 join-added:
   - ""
   - "&7&l« &6🎉 &8&l» &6&l&nɢɪᴠᴇᴀᴡᴀʏ ᴇɴ ᴄᴏᴜʀѕ&r &7&l« &6🎉 &8&l»"
   - ""
-  - "&6🎁 &fRécompense: &e%amount% %prize%"
+  - "&6🎁 &fRécompense: &e%prize%"
   - "&6🎁 &fStatut: &aParticipation prise en compte &8(Automatique)"
-  - "&6🎁 &fTirage: &e%draw_date% &fà &e%draw_time%"
+  - "&6🎁 &fTirage: &e%draw_date% &fà &e%draw_time% &8(&7dans %time_left%&8)"
+  - "&6🎁 &fParticipants: &e%participants% &8(&7%amount_text%&8)"
   - ""
   - "&8&o(( &7&oMême hors-ligne, vous pouvez gagner."
-  - "&7&oLes résultats seront annoncés sur Discord. &8&o))"
+  - "&7&oVous le saurez à votre prochaine connexion. &8&o))"
   - ""
 
 # Joueur déjà inscrit à sa connexion.
 join-already:
   - ""
   - "&7&l« &6&lGiveaway &8&l» &fVous participez déjà pour &e%prize%&f."
-  - "&7&l« &a&lSH &8&l» &7Tirage prévu le &6%draw_date% &7à &6%draw_time%&7."
+  - "&7&l« &a&lSH &8&l» &7Tirage dans &6%time_left%&7, à &6%draw_time%&7."
+  - "&7&l« &a&lSH &8&l» &7Il y a &6%participants_text% &7pour l'instant."
   - ""
+
+# Compte trop récent pour participer, une fois par tirage. Ne dites ici ni ce qui manque au joueur ni ce qui est exigé :
+# un double compte saurait quoi faire. Le staff a la vraie raison avec /shgiveaway check.
+join-too-recent:
+  - "&7&l« &6&lSH &8&l» &7Tirage en cours pour &e%prize%&7."
+  - "&7&l« &6&lSH &8&l» &7Votre compte est &6trop récent &7pour ce tirage."
+  - "&7&l« &6&lSH &8&l» &7Ce sera pour une prochaine fois."
+
+# Défilement au milieu de l'écran avant l'annonce (section draw-animation de config.yml) : le pseudo qui passe et le lot.
+draw-title: "&e%name%"
+draw-subtitle: "&7Giveaway &f%prize%"
+# Fin du défilement, un seul gagnant.
+draw-winner-title: "&6&l%name%"
+draw-winner-subtitle: "&fgagne &e%prize%"
+# Fin du défilement, plusieurs gagnants. Quand les pseudos ne tiennent pas tous dans le sous-titre, draw-winners-more donne
+# le nombre des autres (%more% : « 3 autres »).
+draw-winners-title: "&6&l%count% gagnants"
+draw-winners-subtitle: "&e%names%"
+draw-winners-more: "%names% et %more%"
 
 # Annonce à tout le serveur à la fin du tirage.
 winner-announcement:
@@ -31,32 +53,145 @@ winner-announcement:
   - "&8• &a%winner_count% &fGagnant&8(&7s&8) &f: &f%winners%"
   - ""
 
-# Message au gagnant, en ligne au tirage ou à sa connexion.
+# Message au gagnant, en ligne au tirage ou à sa connexion. Il part juste avant son lot.
 winner-personal-online:
-  - ""
-  - "&7&l« &6🎉 &8&l» &6&l&nɢɪᴠᴇᴀᴡᴀʏ&r &8• &a&l&nꜰᴇʟɪᴄɪᴛᴀᴛɪᴏɴ&r &7&l« &6🎉 &8&l»"
-  - ""
-  - "&6🎁 &aBravo, vous avez gagné &e%prize%&a !"
-  - "&7Votre récompense giveaway a bien été distribuée."
+  - "&7&l« &a&lSH &8&l» &aGiveaway &8• &7vous &agagnez &7!"
+  - "&8 • &e%prize%"
+
+# Message au gagnant d'un giveaway sans commande ni objet : le staff remet le lot.
+winner-personal-manual:
+  - "&7&l« &a&lSH &8&l» &aGiveaway &8• &7vous &agagnez &7!"
+  - "&8 • &e%prize%"
+  - "&8&o(( &7&oLe staff vous remettra votre lot. &8&o))"
 
 # Annonce à tout le serveur quand personne n'est éligible.
 no-participants:
   - "&7&l« &c&lSH &8&l» &cAucun participant éligible pour &e%prize%&c."
 
+# Mots des nombres et des durées dans tous les messages.
+words:
+  day: "jour"
+  days: "jours"
+  hour: "heure"
+  hours: "heures"
+  minute: "minute"
+  minutes: "minutes"
+  and: "et"
+  less-than-a-minute: "moins d'une minute"
+  participant: "participant"
+  participants: "participants"
+  winner: "gagnant"
+  winners: "gagnants"
+  other: "autre"
+  others: "autres"
+
+# Fenêtre de /shgiveaway create.
+creation:
+  players-only: "&7&l« &c&lSH &8&l» &7Cette commande ouvre une fenêtre : tapez-la &cen jeu&7."
+  no-window: "&7&l« &c&lSH &8&l» &7Il faut la version &c1.21.6 &7du jeu ou une plus récente."
+  file-unreadable: "&7&l« &c&lSH &8&l» &c%file% &7est illisible : à corriger d'abord."
+  expired: "&7&l« &e&lSH &8&l» &7Fenêtre expirée : refaites &e/shgiveaway create&7."
+  failed: "&7&l« &c&lSH &8&l» &7Une &cerreur &7a tout arrêté (voir la console)."
+  # Giveaway lancé.
+  created:
+    - "&7&l« &a&lSH &8&l» &7Giveaway &a%id% &7lancé."
+    - "&7&l« &a&lSH &8&l» &7Tirage &a%date%&7."
+    - "&7&l« &e&lSH &8&l» &7Pour l'arrêter : &e/shgiveaway stop %id%"
+
+  # Première ligne de chaque fenêtre ; la deuxième est heading.
+  title: "&7&l« &6&lSkyHand &8&l»"
+  form:
+    heading: "&fNouveau giveaway"
+    prize: "&fLot, tel que les joueurs le liront"
+    kind: "&fChaque gagnant reçoit"
+    kind-commands: "des commandes"
+    kind-item: "l'objet que vous tenez (copié)"
+    kind-staff: "son lot des mains du staff"
+    commands: "&fCommandes, une par ligne (&e%player% &f: le gagnant)"
+    draw: "&fTirage : &e26/12 20:30 &fou &edans 3 jours"
+    winners: "&fNombre de gagnants"
+    weekly: "&fRecommencer chaque semaine, même jour et même heure"
+    until: "&fDernier jour de la série, facultatif : &e28/02/2027"
+    check: "&aVérifier"
+    cancel: "&cAnnuler"
+  # Aperçu avant de lancer. Les conditions viennent de la section creation de config.yml.
+  preview:
+    heading: "&fVérifiez, puis lancez le giveaway"
+    players-read: "&7Les joueurs liront :"
+    draw: "&fTirage &e%date%&f, heure de Paris."
+    weekly: "&fPuis chaque &e%day%&f, sans date de fin."
+    weekly-until: "&fPuis chaque &e%day% &fjusqu'au &e%until% &f(&e%draws% &ftirages)."
+    reward-commands: "&fPour chaque gagnant, la console lancera :"
+    reward-command: "&8▪ &e"
+    reward-item: "&fChaque gagnant recevra cet objet :"
+    reward-staff: "&fLe staff remettra le lot lui-même à chaque gagnant."
+    no-condition: "&fTous les joueurs peuvent participer."
+    conditions: "&fPour participer, il faut (les joueurs ne le liront pas) :"
+    condition-playtime: "&8▪ &7avoir joué &f%value%"
+    condition-age: "&8▪ &7être arrivé il y a au moins &f%value%"
+    condition-permission: "&8▪ &7avoir la permission &f%value%"
+    condition-not-group: "&8▪ &7ne pas être dans le groupe &f%value%"
+    condition-not-permission: "&8▪ &7ne pas avoir la permission &f%value%"
+    online: "&fJoueurs connectés qui participeront tout de suite : &e%players%"
+    create: "&aLancer"
+    edit: "&eModifier"
+  # Ce qui empêche de continuer, affiché en haut du formulaire. %value% : ce qui a été tapé.
+  errors:
+    prize-empty: "&cDonnez un nom au lot."
+    item-empty: "&cVous ne tenez aucun objet."
+    commands-empty: "&cÉcrivez au moins une commande."
+    command-unknown: "&cLa commande « %value% » n'existe pas sur ce serveur."
+    command-without-player: "&cAucune commande ne contient %player% : le gagnant ne recevrait rien."
+    date-empty: "&cDites quand tirer, par exemple « 26/12 20:30 »."
+    date-unreadable: "&c« %value% » n'est pas une date connue. Écrivez par exemple « 26/12 20:30 »."
+    hour-missing: "&cIl manque l'heure après « %value% »."
+    hour-or-duration: "&c« %value% » est une heure ou une durée ? Écrivez « 20h00 » ou « dans 20 heures »."
+    date-past: "&c« %value% » est déjà passé."
+    date-too-far: "&c« %value% » est dans plus d'un an."
+    day-unknown: "&c« %value% » : ce jour n'existe pas."
+    day-mismatch: "&c« %value% » : cette date ne tombe pas ce jour-là."
+    until-without-weekly: "&cUn dernier jour ne sert que si « chaque semaine » est coché."
+    until-unreadable: "&c« %value% » n'est pas un jour connu. Écrivez par exemple « 28/02/2027 »."
+    until-past: "&cLe dernier jour, « %value% », est avant le premier tirage."
+    until-too-soon: "&cIl n'y aurait qu'un seul tirage. Le deuxième serait le %value%."
+
 # Commande /shgiveaway (messages du staff)
 # Placeholders : %subcommands% (sous-commandes permises), %id% (identifiant du giveaway), %player%, %action%,
-# %file% et %error% (fichier illisible), %total%, %page% et %pages% (pending),
+# %file% et %error% (fichier illisible), %problem% (giveaway en erreur), %total%, %page% et %pages% (pending),
 # %giveaway%, %uuid% et %count% (ligne de pending).
 admin:
   no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la &cpermission &7d'utiliser cette commande."
   usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway &7<&e%subcommands%&7>"
   reloaded: "&7&l« &a&lSH &8&l» &7Configuration de SHGiveaway &arechargée&7."
   reload-failed: "&7&l« &c&lSH &8&l» &7Rechargement annulé : &c%file% &7est illisible (&c%error%&7). L'ancienne configuration est gardée."
+  # Une ligne par giveaway qui ne peut pas tourner (date illisible ou passée…), après reloaded.
+  reload-problem: "&7&l« &e&lSH &8&l» &e%problem%"
   draw-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway draw <id>"
   draw-not-found: "&7&l« &c&lSH &8&l» &7Giveaway introuvable : &c%id%&7."
   draw-done: "&7&l« &a&lSH &8&l» &7Tirage effectué pour &a%id%&7."
+  draw-already: "&7&l« &e&lSH &8&l» &7Le giveaway &e%id% &7est déjà tiré."
+  draw-no-participant: "&7&l« &e&lSH &8&l» &7Aucun participant pour &e%id%&7, rien à tirer."
+  stop-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway stop <id>"
+  stop-done: "&7&l« &a&lSH &8&l» &7Giveaway &a%id% &7arrêté, il ne sera pas tiré."
+  stop-already: "&7&l« &e&lSH &8&l» &7Le giveaway &e%id% &7est déjà terminé."
+  stop-in-config: "&7&l« &e&lSH &8&l» &e%id% &7s'arrête dans config.yml (&eenabled: false&7)."
   status-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway status <id>"
   participants-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway participants <id> [page]"
+  check-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway check <id> <joueur|uuid>"
+  # /shgiveaway check : %status% = check-participant, check-absent ou check-blacklisted ; %value% = ce que le joueur a,
+  # %needed% = ce que le giveaway demande.
+  check-header: "&7&l« &6&lSH &8&l» &e%player% %status% &7(&e%id%&7)"
+  check-participant: "&aparticipe"
+  check-absent: "&cne participe pas"
+  check-blacklisted: "&cest exclu"
+  check-rights-ok: "&8• &aSes permissions et ses groupes conviennent."
+  check-rights-missing: "&8• &cIl lui manque une permission exigée."
+  check-rights-excluded: "&8• &cUn de ses groupes ou une de ses permissions l'exclut."
+  check-rights-offline: "&8• &7Ses permissions se voient seulement quand il est connecté."
+  check-playtime-ok: "&8• &aA joué %value%, il en faut %needed%."
+  check-playtime-short: "&8• &cA joué %value%, il en faut %needed%."
+  check-age-ok: "&8• &aArrivé il y a %value%, il en faut %needed%."
+  check-age-short: "&8• &cArrivé il y a %value%, il en faut %needed%."
   add-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway add <id> <joueur|uuid>"
   remove-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway remove <id> <joueur|uuid>"
   blacklist-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shgiveaway blacklist <add|remove|list> <id> [joueur|page]"
@@ -89,10 +224,12 @@ admin:
   drawn-no: "non"
   # Ligne qui encadre les listes (active, history, participants, blacklist list).
   separator: "&8&m------------------------------------------------"
-  # /shgiveaway active. %participants% = nombre d'inscrits.
+  # /shgiveaway active. %participants% = nombre d'inscrits, %repeat% = active-weekly ou active-weekly-until pour une série.
   active-header: "&7&l« &6&lSH &8&l» &fGiveaways actifs"
   active-empty: "&8• &7Aucun giveaway actif."
-  active-line: "&8• &e%id% &7| &f%prize% &7| &fTirage: &e%draw_date% %draw_time% &7| &fParticipants: &e%participants%"
+  active-line: "&8• &e%id% &7| &f%prize% &7| &fTirage: &e%draw_date% %draw_time%%repeat% &7| &fParticipants: &e%participants%"
+  active-weekly: " &7(chaque semaine)"
+  active-weekly-until: " &7(chaque semaine, jusqu'au %date%)"
   # /shgiveaway history. %total% = nombre de tirages gardés, %entry% = un tirage.
   history-header: "&7&l« &6&lSH &8&l» &fHistorique des giveaways"
   history-page: "&7Page &e%page%&7/&e%pages% &8| &fEntrées: &e%total%"

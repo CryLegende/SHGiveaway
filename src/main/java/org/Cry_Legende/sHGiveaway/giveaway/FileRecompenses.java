@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Récompenses de gagnants pas encore données (mode local), par joueur. Tout ce que le tirage accorde passe par ici,
+ * Récompenses de gagnants pas encore données, par joueur. Tout ce que le tirage accorde passe par ici,
  * gagnant connecté ou non : {@link #reclamer} retire et rend la file d'un joueur d'un seul coup, donc une commande de
  * récompense n'est remise qu'une fois, et le contenu de la file est ce qui est écrit dans data.yml avant toute remise.
  */
@@ -19,14 +19,14 @@ final class FileRecompenses {
 
     private final Map<UUID, List<PendingReward>> parJoueur = new LinkedHashMap<>();
 
-    /** Met en file les commandes d'un giveaway pour un gagnant. */
-    void ajouter(UUID joueur, String giveawayId, Collection<String> commandes) {
-        if (commandes.isEmpty()) {
+    /** Met en file les lots d'un giveaway pour un gagnant (voir {@link PendingReward}). */
+    void ajouter(UUID joueur, String giveawayId, Collection<String> lots) {
+        if (lots.isEmpty()) {
             return;
         }
         List<PendingReward> file = parJoueur.computeIfAbsent(joueur, ignore -> new ArrayList<>());
-        for (String commande : commandes) {
-            file.add(new PendingReward(giveawayId, commande));
+        for (String lot : lots) {
+            file.add(new PendingReward(giveawayId, lot));
         }
     }
 

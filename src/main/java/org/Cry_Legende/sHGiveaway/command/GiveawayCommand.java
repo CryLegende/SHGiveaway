@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHGiveaway.command;
 
 import org.Cry_Legende.sHGiveaway.SHGiveaway;
+import org.Cry_Legende.sHGiveaway.creation.Creation;
 import org.Cry_Legende.sHGiveaway.giveaway.GiveawayManager;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -21,14 +22,16 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
 
     /** Sous-commandes, dans l'ordre d'affichage de la ligne d'usage. */
     private static final List<String> SUBCOMMANDS = List.of(
-        "reload", "draw", "status", "active", "history", "participants", "add", "remove", "blacklist", "pending");
+        "create", "stop", "reload", "draw", "status", "active", "history", "participants", "check", "add", "remove", "blacklist", "pending");
 
     private final SHGiveaway plugin;
     private final GiveawayManager giveawayManager;
+    private final Creation creation;
 
-    public GiveawayCommand(SHGiveaway plugin, GiveawayManager giveawayManager) {
+    public GiveawayCommand(SHGiveaway plugin, GiveawayManager giveawayManager, Creation creation) {
         this.plugin = plugin;
         this.giveawayManager = giveawayManager;
+        this.creation = creation;
     }
 
     private static String permission(String sub) {
@@ -52,19 +55,39 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        plugin.onMain(() -> run(sender, args));
+        return true;
+    }
+
+    private void run(CommandSender sender, String[] args) {
         List<String> allowed = allowed(sender);
         if (allowed.isEmpty()) {
             send(sender, "no-permission");
-            return true;
+            return;
         }
 
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (!allowed.contains(sub)) {
             send(sender, "usage", "%subcommands%", String.join("|", allowed));
-            return true;
+            return;
         }
 
         switch (sub) {
+            case "create" -> {
+                if (sender instanceof Player player) {
+                    creation.ouvrir(player);
+                } else {
+                    sender.sendMessage(plugin.message("creation.players-only"));
+                }
+            }
+            case "stop" -> stop(sender, args);
+            case "check" -> {
+                if (args.length < 3) {
+                    send(sender, "check-usage");
+                } else {
+                    giveawayManager.check(args[1], args[2], lines -> lines.forEach(sender::sendMessage));
+                }
+            }
             case "reload" -> reload(sender);
             case "draw" -> draw(sender, args);
             case "status" -> {
@@ -108,7 +131,6 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
             case "blacklist" -> blacklist(sender, args);
             default -> send(sender, "usage", "%subcommands%", String.join("|", allowed));
         }
-        return true;
     }
 
     private void reload(CommandSender sender) {
@@ -119,8 +141,9 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
             send(sender, "reload-failed", "%file%", e.getFile(), "%error%", String.valueOf(e.getMessage()));
             return;
         }
-        giveawayManager.reload();
+        List<String> problems = giveawayManager.reload();
         send(sender, "reloaded");
+        problems.forEach(problem -> send(sender, "reload-problem", "%problem%", problem));
     }
 
     private void draw(CommandSender sender, String[] args) {
@@ -129,12 +152,26 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
             return;
         }
         String id = args[1].toLowerCase(Locale.ROOT);
-        if (!giveawayManager.hasGiveaway(id)) {
-            send(sender, "draw-not-found", "%id%", id);
+        send(sender, switch (giveawayManager.draw(id, true)) {
+            case DRAWN -> "draw-done";
+            case NO_PARTICIPANT -> "draw-no-participant";
+            case ALREADY_DRAWN -> "draw-already";
+            case NOT_FOUND -> "draw-not-found";
+        }, "%id%", id);
+    }
+
+    private void stop(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            send(sender, "stop-usage");
             return;
         }
-        giveawayManager.draw(id, true);
-        send(sender, "draw-done", "%id%", id);
+        String id = args[1].toLowerCase(Locale.ROOT);
+        send(sender, switch (giveawayManager.stop(id, sender.getName())) {
+            case STOPPED -> "stop-done";
+            case NOT_FOUND -> "draw-not-found";
+            case IN_CONFIG -> "stop-in-config";
+            case ALREADY_OVER -> "stop-already";
+        }, "%id%", id);
     }
 
     private void blacklist(CommandSender sender, String[] args) {
@@ -195,6 +232,8 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
                 addIfMatches(suggestions, args[1], "add");
                 addIfMatches(suggestions, args[1], "remove");
                 addIfMatches(suggestions, args[1], "list");
+            } else if (sub.equals("stop")) {
+                giveawayManager.getStoppableIds().forEach(id -> addIfMatches(suggestions, args[1], id));
             } else if (isGiveawaySubcommand(sub)) {
                 addGiveawayIds(suggestions, args[1]);
             } else if (sub.equals("history") || sub.equals("pending")) {
@@ -212,7 +251,7 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
                 if (action.equals("list")) {
                     addIfMatches(suggestions, args[2], "1");
                 }
-            } else if (sub.equals("add") || sub.equals("remove")) {
+            } else if (sub.equals("add") || sub.equals("remove") || sub.equals("check")) {
                 addOnlinePlayers(suggestions, args[2]);
             }
             return suggestions;
@@ -227,7 +266,7 @@ public class GiveawayCommand implements CommandExecutor, TabCompleter {
     }
 
     private boolean isGiveawaySubcommand(String sub) {
-        return sub.equals("draw") || sub.equals("status") || sub.equals("participants") || sub.equals("add") || sub.equals("remove");
+        return sub.equals("draw") || sub.equals("status") || sub.equals("participants") || sub.equals("check") || sub.equals("add") || sub.equals("remove");
     }
 
     private void addGiveawayIds(List<String> suggestions, String input) {

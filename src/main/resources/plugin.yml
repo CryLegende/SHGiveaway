@@ -3,32 +3,43 @@ version: '${project.version}'
 main: org.Cry_Legende.sHGiveaway.SHGiveaway
 api-version: '1.20'
 author: Cry_Legende
-description: "Giveaways planifiés : participation automatique à la connexion et tirage à date fixe."
+description: "Giveaways planifiés ou répétés chaque semaine : participation automatique à la connexion et tirage à date fixe."
 depend: [Vault]
-softdepend: [SHLogs]
+softdepend: [SHLogs, PlaceholderAPI, ViaVersion]
 
 commands:
   shgiveaway:
     description: Gestion des giveaways SHGiveaway
-    usage: /shgiveaway <reload|draw|status|active|history|participants|add|remove|blacklist|pending>
+    usage: /shgiveaway <create|stop|reload|draw|status|active|history|participants|check|add|remove|blacklist|pending>
 
 permissions:
   shgiveaway.admin:
-    description: Toutes les commandes d'administration de SHGiveaway
+    description: Toutes les commandes d'administration de SHGiveaway, sauf create
     default: op
     children:
+      shgiveaway.admin.stop: true
       shgiveaway.admin.reload: true
       shgiveaway.admin.draw: true
       shgiveaway.admin.status: true
       shgiveaway.admin.active: true
       shgiveaway.admin.history: true
       shgiveaway.admin.participants: true
+      shgiveaway.admin.check: true
       shgiveaway.admin.add: true
       shgiveaway.admin.remove: true
       shgiveaway.admin.blacklist: true
       shgiveaway.admin.pending: true
+  shgiveaway.admin.create:
+    description: Créer un giveaway en jeu, avec l'objet tenu en main ou un lot remis par le staff
+    default: op
+  shgiveaway.admin.create.commands:
+    description: Donner des commandes de la console comme lot d'un giveaway créé en jeu
+    default: op
+  shgiveaway.admin.stop:
+    description: Arrêter un giveaway créé en jeu
+    default: false
   shgiveaway.admin.reload:
-    description: Recharger config.yml et messages.yml
+    description: Recharger config.yml, messages.yml et giveaways.yml
     default: false
   shgiveaway.admin.draw:
     description: Tirer un giveaway tout de suite
@@ -44,6 +55,9 @@ permissions:
     default: false
   shgiveaway.admin.participants:
     description: Lister les participants d'un giveaway
+    default: false
+  shgiveaway.admin.check:
+    description: Voir pourquoi un joueur participe ou non à un giveaway
     default: false
   shgiveaway.admin.add:
     description: Inscrire un joueur à un giveaway

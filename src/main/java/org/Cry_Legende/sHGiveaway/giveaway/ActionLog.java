@@ -12,9 +12,13 @@ public final class ActionLog {
 
     public static void write(Plugin plugin, String file, String message) {
         if (Bukkit.getPluginManager().isPluginEnabled("SHLogs")) {
-            SHLogsAPI.log(plugin, file, message);
-        } else {
-            plugin.getLogger().info(file + " : " + message);
+            try {
+                SHLogsAPI.log(plugin, file, message);
+                return;
+            } catch (RuntimeException | LinkageError e) {
+                // Un journal en panne ne doit arrêter ni un tirage ni la remise d'un lot : la ligne va dans la console
+            }
         }
+        plugin.getLogger().info(file + " : " + message);
     }
 }

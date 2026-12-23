@@ -2,11 +2,14 @@
 #                   Configuration de SHGiveaway                   #
 # ----------------------------------------------------------------#
 #
-# Giveaways planifiés : les joueurs qui remplissent les conditions sont inscrits automatiquement à leur connexion,
-# et le tirage a lieu à la date indiquée. Un gagnant hors-ligne reçoit sa récompense à sa prochaine connexion.
+# Giveaways planifiés, une seule fois ou chaque semaine : les joueurs qui remplissent les conditions sont inscrits
+# automatiquement à leur connexion, et le tirage a lieu à la date indiquée. Un gagnant hors-ligne reçoit sa récompense à
+# sa prochaine connexion. Un giveaway s'écrit ici, ou se crée en jeu dans une fenêtre (il est alors dans giveaways.yml).
 #
 # Commande (racine /shgiveaway, aucun alias) :
-#   /shgiveaway reload                                   Recharge config.yml et messages.yml.
+#   /shgiveaway create                                   Ouvre la fenêtre qui crée un giveaway.
+#   /shgiveaway stop <id>                                Arrête un giveaway créé en jeu, sans tirage.
+#   /shgiveaway reload                                   Recharge config.yml, messages.yml et giveaways.yml.
 #                                                        Un fichier invalide annule le rechargement. data.yml n'est
 #                                                        pas relu.
 #   /shgiveaway draw <id>                                Tire au sort le giveaway tout de suite.
@@ -14,6 +17,7 @@
 #   /shgiveaway active                                   Liste les giveaways actifs.
 #   /shgiveaway history (page)                           Affiche les derniers tirages.
 #   /shgiveaway participants <id> (page)                 Liste les participants.
+#   /shgiveaway check <id> <joueur|uuid>                 Dit pourquoi un joueur participe ou non.
 #   /shgiveaway add <id> <joueur|uuid>                   Inscrit un joueur.
 #   /shgiveaway remove <id> <joueur|uuid>                Désinscrit un joueur.
 #   /shgiveaway blacklist add|remove <id> <joueur|uuid>  Exclut un joueur du giveaway, ou le réintègre.
@@ -21,11 +25,15 @@
 #   /shgiveaway pending (page)                           Liste les récompenses de gagnants pas encore données.
 #
 # Permissions :
-#   shgiveaway.admin                   Toutes les sous-commandes (op par défaut).
-#   shgiveaway.admin.<sous-commande>   Une seule sous-commande : reload, draw, status, active, history, participants,
-#                                      add, remove, blacklist ou pending (ex. shgiveaway.admin.draw).
+#   shgiveaway.admin                   Toutes les sous-commandes sauf create (op par défaut).
+#   shgiveaway.admin.<sous-commande>   Une seule sous-commande : stop, reload, draw, status, active, history,
+#                                      participants, check, add, remove, blacklist ou pending (ex. shgiveaway.admin.draw).
+#   shgiveaway.admin.create            Créer un giveaway : l'objet tenu en main, ou un lot remis par le staff (op par défaut).
+#   shgiveaway.admin.create.commands   Y mettre aussi des commandes de la console (op par défaut). Qui l'a peut tout
+#                                      lancer depuis la console : à réserver aux administrateurs.
 #
-# Les textes sont dans messages.yml. Les gagnants sont écrits dans le fichier gagnants de SHLogs.
+# Les textes sont dans messages.yml. Les gagnants sont écrits dans le fichier gagnants de SHLogs, les créations et les
+# arrêts dans le fichier giveaways.
 
 settings:
   # Fuseau horaire des dates de tirage (draw-at).
@@ -36,6 +44,51 @@ settings:
   time-format: "HH:mm"
   # Nombre de tirages gardés dans l'historique de /shgiveaway history (10 au minimum).
   history-limit: 100
+  # Un tirage manqué pendant un arrêt du serveur a lieu une fois, ce nombre de minutes après le démarrage : les joueurs
+  # ont le temps de revenir.
+  catch-up-delay-minutes: 5
+  # Un joueur est libre quand toutes ces conditions sont vraies (placeholder=valeur, lues par PlaceholderAPI). Occupé, il
+  # ne voit pas le défilement du tirage et son lot l'attend. Un placeholder inconnu sur ce serveur est ignoré.
+  free-when:
+    - "%shcombat_en_combat%=non"
+    - "%minijeu_board%=none"
+
+# Défilement de pseudos au milieu de l'écran avant l'annonce des gagnants, de plus en plus lent. Seuls les participants
+# connectés et libres le voient. Les gagnants sont déjà tirés et enregistrés quand il commence.
+draw-animation:
+  enabled: true
+  # Durée, en secondes.
+  seconds: 5.5
+  # Nombre de pseudos montrés.
+  names: 22
+  # Avec moins de participants que ce nombre, les gagnants sont annoncés sans défilement.
+  min-participants: 4
+
+# Fenêtre de /shgiveaway create.
+dialogs:
+  # Fond noir tant que la fenêtre est affichée.
+  blind: true
+  # Version la plus ancienne du client qui affiche les fenêtres (numéro de protocole : 771 pour la 1.21.6).
+  min-protocol: 771
+  # Temps pour remplir la fenêtre, en secondes. Passé ce temps, elle est à refaire.
+  expiration-seconds: 900
+  # Largeur des textes et des champs.
+  width: 300
+  # Largeur des boutons.
+  button-width: 130
+
+# Réglages donnés à chaque giveaway créé en jeu. Les changer ne modifie pas ceux qui existent déjà.
+creation:
+  # Le plus grand nombre de gagnants que la fenêtre propose.
+  max-winners: 10
+  # Les réglages qui suivent ont le même sens que dans la section giveaways, plus bas.
+  join-message-delay-seconds: 4
+  min-playtime-minutes: 60
+  min-account-age-hours: 24
+  required-permissions:
+  # Pour que le staff ne puisse pas gagner, mettre ici un groupe ou une permission que lui seul a (une ligne « - "nom" »).
+  excluded-groups:
+  excluded-permissions:
 
 # Sons joués avec les messages du même nom (winner-direct accompagne winner-personal-online).
 # Chaque son a : enabled, sound (nom Bukkit ou clé minecraft:... ; vide ou none : aucun son), volume, pitch.
@@ -53,6 +106,20 @@ sounds:
     sound: "BLOCK_NOTE_BLOCK_HARP"
     volume: 0.5
     pitch: 1.2
+
+  # Compte trop récent pour participer, à la connexion (lui seul l'entend).
+  join-too-recent:
+    enabled: true
+    sound: "BLOCK_NOTE_BLOCK_HARP"
+    volume: 0.5
+    pitch: 0.8
+
+  # À chaque pseudo du défilement (ceux qui le voient seulement).
+  draw-tick:
+    enabled: true
+    sound: "BLOCK_NOTE_BLOCK_HAT"
+    volume: 0.35
+    pitch: 1.6
 
   # Annonce du gagnant, pour tous les joueurs sauf les gagnants.
   winner-announcement:
@@ -75,17 +142,36 @@ sounds:
     volume: 0.5
     pitch: 1.2
 
+  # Fenêtre de création : quelque chose est à corriger.
+  creation-error:
+    enabled: true
+    sound: "ENTITY_VILLAGER_NO"
+    volume: 0.6
+    pitch: 1.0
+
+  # Fenêtre de création : le giveaway est lancé.
+  creation-done:
+    enabled: true
+    sound: "ENTITY_EXPERIENCE_ORB_PICKUP"
+    volume: 0.35
+    pitch: 1.2
+
 # Giveaways, chacun sous son identifiant (celui des commandes /shgiveaway).
 giveaways:
   exemple:
     # Activer ce giveaway.
-    enabled: true
+    enabled: false
     # Récompense affichée dans les messages (%prize%).
     prize-display: "10 diamants"
     # Nombre de gagnants tirés.
     winners: 1
     # Date et heure du tirage (aaaa-MM-jj HH:mm, fuseau settings.timezone).
     draw-at: "2027-01-01 20:00"
+    # weekly : un nouveau tour commence seul après chaque tirage, même jour et même heure la semaine suivante. draw-at est
+    # la date du premier. none : un seul tirage.
+    repeat: none
+    # Dernier jour où la série peut tirer (aaaa-MM-jj). Vide : elle continue jusqu'à ce qu'on l'arrête.
+    repeat-until: ""
     # Identifiant du tour (facultatif, par défaut la valeur de draw-at). Quand il change, un nouveau tour commence :
     # participants et état « tiré » sont remis à zéro. Changer draw-at change donc le tour, sauf si round-key est fixé.
     # round-key: "tour-1"
@@ -95,6 +181,8 @@ giveaways:
     # Envoyer le message de participation à la connexion.
     announce-on-join: true
 
+    # Un joueur à qui il manque du temps de jeu ou de l'ancienneté lit seulement que son compte est trop récent. La vraie
+    # raison est dans /shgiveaway check.
     # Temps de jeu minimum, en minutes, pour participer.
     min-playtime-minutes: 180
     # Ancienneté minimale du compte, en heures, pour participer.
@@ -111,6 +199,6 @@ giveaways:
       - "group.staff"
 
     # Commandes console lancées pour chaque gagnant (%player%, %uuid%). Pour un gagnant hors-ligne, elles attendent
-    # sa prochaine connexion.
+    # sa prochaine connexion. Vide : le gagnant lit que le staff lui remettra son lot.
     reward-commands:
       - "give %player% diamond 10"
