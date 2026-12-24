@@ -164,6 +164,10 @@ public class GiveawayManager {
         cancelAllTasks();
         animation.arreter();
         saveData();
+        // Un giveaway créé ou arrêté juste avant l'arrêt : son écriture sur un autre fil n'a pas eu lieu
+        if (isCreatedFileLate()) {
+            writeCreated(createdFile.numero(), plugin.getCreated().saveToString());
+        }
     }
 
     private void loadFormatting() {
@@ -638,13 +642,15 @@ public class GiveawayManager {
         plugin.setCreated(yaml);
         String text = yaml.saveToString();
         long number = createdFile.numero();
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            try {
-                createdFile.ecrire(number, text);
-            } catch (IOException ex) {
-                plugin.getLogger().severe("Impossible de sauvegarder " + SHGiveaway.CREATED_FILE + ": " + ex.getMessage());
-            }
-        });
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> writeCreated(number, text));
+    }
+
+    private void writeCreated(long number, String text) {
+        try {
+            createdFile.ecrire(number, text);
+        } catch (IOException ex) {
+            plugin.getLogger().severe("Impossible de sauvegarder " + SHGiveaway.CREATED_FILE + ": " + ex.getMessage());
+        }
     }
 
     /** Ce que liront les joueurs connectés si ce giveaway est lancé maintenant ; celui qui lit participe, donc au moins un. */
