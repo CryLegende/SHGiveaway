@@ -19,6 +19,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.DateTimeException;
 import java.time.Duration;
@@ -1114,11 +1115,16 @@ public class GiveawayManager {
 
     /**
      * Joueur désigné par un pseudo tapé. Les UUID hors ligne dépendent des majuscules : joueur connecté à ce nom, sinon
-     * joueur déjà venu (majuscules ignorées dans les deux cas), sinon le nom tel qu'il est tapé.
+     * joueur déjà venu (majuscules ignorées dans les deux cas), sinon le nom tel qu'il est tapé. Jamais
+     * Bukkit.getOfflinePlayer(nom), qui peut interroger Mojang et figer le serveur le temps de la réponse.
      */
-    @SuppressWarnings("deprecation")
     static OfflinePlayer joueur(String nom) {
-        return premier(nom, Bukkit::getPlayerExact, Bukkit::getOfflinePlayerIfCached, Bukkit::getOfflinePlayer);
+        return premier(nom, Bukkit::getPlayerExact, Bukkit::getOfflinePlayerIfCached, tape -> Bukkit.getOfflinePlayer(horsLigne(tape)));
+    }
+
+    /** L'identifiant que le serveur donne à ce pseudo. */
+    static UUID horsLigne(String nom) {
+        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + nom).getBytes(StandardCharsets.UTF_8));
     }
 
     /** Première source qui connaît le nom ; la dernière répond toujours. */

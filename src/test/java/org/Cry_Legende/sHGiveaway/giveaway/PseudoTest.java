@@ -3,6 +3,7 @@ package org.Cry_Legende.sHGiveaway.giveaway;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -29,5 +30,10 @@ class PseudoTest {
     @Test
     void sinonLeNomTelQuIlEstTape() {
         assertEquals("tapé Zoe", resoudre("Zoe"));
+    }
+
+    @Test
+    void lIdentifiantEstCeluiDuServeur() {
+        assertEquals(UUID.fromString("b50ad385-829d-3141-a216-7e7d7539ba7f"), GiveawayManager.horsLigne("Notch"));
     }
 }
