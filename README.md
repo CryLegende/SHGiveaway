@@ -78,8 +78,6 @@ plugins/SHGiveaway/
 
 Le plugin écrit lui-même deux autres fichiers : `giveaways.yml` (giveaways créés en jeu, avec les mêmes options que dans `config.yml`) et `data.yml` (participants, gagnants, lots en attente, historique). Un giveaway créé en jeu quitte `giveaways.yml` 30 jours après sa fin, quand tous ses lots sont remis.
 
-Au premier démarrage, `messages.yml` est créé à partir du jar et reprend les textes de la section `messages` d'un `config.yml` qui en contient une.
-
 Les gagnants (tirage et remise) sont écrits dans le fichier `gagnants` du dossier `SHGiveaway` de SHLogs (`plugins/SHLogs/`), les créations et les arrêts dans le fichier `giveaways`. Sans SHLogs, les lignes passent dans la console.
 
 ## Créer en jeu

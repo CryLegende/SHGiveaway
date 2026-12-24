@@ -1,4 +1,4 @@
-# Messages de SHGiveaway. Codes couleur &. Les messages aux joueurs sont des listes : une ligne par élément.
+# Messages de SHGiveaway. Codes couleur & et &#RRVVBB. Les messages aux joueurs sont des listes : une ligne par élément.
 # Placeholders : %giveaway_id%, %prize%, %amount% (nombre de gagnants), %amount_text% (« 3 gagnants »), %draw_date%,
 # %draw_time%, %time_left% (« 2 jours et 3 heures »), %participants% (nombre d'inscrits), %participants_text%
 # (« 128 participants »), %winner%, %winners%, %winner_count%.

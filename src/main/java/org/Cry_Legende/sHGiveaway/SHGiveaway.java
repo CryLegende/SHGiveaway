@@ -8,15 +8,15 @@ import org.Cry_Legende.sHGiveaway.creation.Creation;
 import org.Cry_Legende.sHGiveaway.creation.Fenetres;
 import org.Cry_Legende.sHGiveaway.giveaway.GiveawayManager;
 import org.Cry_Legende.sHGiveaway.listener.PlayerJoinListener;
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -66,9 +66,7 @@ public final class SHGiveaway extends JavaPlugin {
     @Override
     public void onEnable() {
         mainThread = Thread.currentThread();
-        declarePermissions();
-        saveDefaultConfig();
-        saveMessagesIfAbsent();
+        Socle.demarrer(this);
         settings = readOrBundled("config.yml");
         messages = readOrBundled("messages.yml");
         try {
@@ -78,7 +76,7 @@ public final class SHGiveaway extends JavaPlugin {
         }
 
         if (!setupVault()) {
-            getLogger().severe("Vault n'est pas disponible ou aucun provider de permissions n'a ete trouve.");
+            getLogger().severe("Vault n'est pas disponible ou aucun plugin de permissions n'est relié à lui : SHGiveaway s'arrête.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -144,7 +142,7 @@ public final class SHGiveaway extends JavaPlugin {
     /** Texte de messages.yml, couleurs appliquées ; les paires de remplacements sont (placeholder, valeur). */
     public String message(String key, String... replacements) {
         String text = messages.getString(key);
-        return text == null ? ChatColor.RED + "Message manquant : " + key : fill(text, replacements);
+        return text == null ? "§cMessage manquant : " + key : fill(text, replacements);
     }
 
     /** Message de plusieurs lignes de messages.yml. */
@@ -166,7 +164,7 @@ public final class SHGiveaway extends JavaPlugin {
         for (int i = 0; i + 1 < replacements.length; i += 2) {
             text = text.replace(replacements[i], replacements[i + 1]);
         }
-        return ChatColor.translateAlternateColorCodes('&', text);
+        return Couleurs.codes(text);
     }
 
     /** « 1 participant », « 1 250 participants » : les mots viennent de la section words de messages.yml. */
@@ -269,46 +267,6 @@ public final class SHGiveaway extends JavaPlugin {
                 : YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
         } catch (IOException e) {
             return new YamlConfiguration();
-        }
-    }
-
-    /**
-     * Premier démarrage avec ce fichier : messages.yml est créé à partir de la section messages de config.yml
-     * (textes déjà en place), complétée par les textes du jar. La section de config.yml n'est plus lue ensuite.
-     */
-    private void saveMessagesIfAbsent() {
-        File file = new File(getDataFolder(), "messages.yml");
-        if (file.exists()) {
-            return;
-        }
-        saveResource("messages.yml", false);
-        var old = YamlConfiguration.loadConfiguration(new File(getDataFolder(), "config.yml")).getConfigurationSection("messages");
-        if (old == null) {
-            return;
-        }
-        YamlConfiguration created = YamlConfiguration.loadConfiguration(file);
-        for (String key : old.getKeys(false)) {
-            if (old.isString(key) || old.isList(key)) {
-                created.set(key, old.get(key));
-            }
-        }
-        try {
-            created.save(file);
-            getLogger().info("Messages repris de config.yml dans messages.yml (la section messages de config.yml ne sert plus).");
-        } catch (IOException e) {
-            getLogger().warning("messages.yml non écrit : " + e.getMessage());
-        }
-    }
-
-    /**
-     * Permissions de plugin.yml : un chargement à chaud ne les enregistre pas. Sans effet au démarrage normal du serveur.
-     */
-    private void declarePermissions() {
-        PluginManager manager = getServer().getPluginManager();
-        for (org.bukkit.permissions.Permission declared : getPluginMeta().getPermissions()) {
-            if (manager.getPermission(declared.getName()) == null) {
-                manager.addPermission(declared);
-            }
         }
     }
 

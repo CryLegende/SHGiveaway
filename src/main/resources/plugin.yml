@@ -4,8 +4,12 @@ main: org.Cry_Legende.sHGiveaway.SHGiveaway
 api-version: '1.20'
 author: Cry_Legende
 description: "Giveaways planifiés ou répétés chaque semaine : participation automatique à la connexion et tirage à date fixe."
-depend: [Vault]
-softdepend: [SHLogs, PlaceholderAPI, ViaVersion]
+depend:
+  - Vault
+softdepend:
+  - SHLogs
+  - PlaceholderAPI
+  - ViaVersion
 
 commands:
   shgiveaway:
