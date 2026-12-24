@@ -8,6 +8,8 @@ import org.Cry_Legende.sHGiveaway.creation.Creation;
 import org.Cry_Legende.sHGiveaway.creation.Fenetres;
 import org.Cry_Legende.sHGiveaway.giveaway.GiveawayManager;
 import org.Cry_Legende.sHGiveaway.listener.PlayerJoinListener;
+import org.Cry_Legende.socle.DialogBlindness;
+import org.Cry_Legende.socle.FichierConfig;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.PluginCommand;

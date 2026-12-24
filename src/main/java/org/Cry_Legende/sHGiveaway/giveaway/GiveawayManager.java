@@ -1,9 +1,9 @@
 package org.Cry_Legende.sHGiveaway.giveaway;
 
 import net.milkbowl.vault.permission.Permission;
-import org.Cry_Legende.sHGiveaway.Dons;
+import org.Cry_Legende.socle.Dons;
 import org.Cry_Legende.sHGiveaway.FichierSuivi;
-import org.Cry_Legende.sHGiveaway.NomsJeu;
+import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHGiveaway.SHGiveaway;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;

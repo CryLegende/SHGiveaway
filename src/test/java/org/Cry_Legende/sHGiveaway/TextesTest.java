@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHGiveaway;
 
+import org.Cry_Legende.socle.FusionYaml;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
