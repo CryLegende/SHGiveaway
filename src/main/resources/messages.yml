@@ -235,6 +235,8 @@ admin:
   history-page: "&7Page &e%page%&7/&e%pages% &8| &fEntrées: &e%total%"
   history-empty: "&8• &7Aucun historique."
   history-line: "&8• &f%entry%"
+  # Le texte d'un tirage, écrit au moment du tirage : le changer ne modifie pas ceux d'avant. %count% = nombre de gagnants.
+  history-entry: "&7[%date%] &e%id% &8| &f%prize% &8| &fGagnant(s): &e%count% &8| &f%winners%"
   # /shgiveaway participants et blacklist list. %title% = list-title-participants ou list-title-blacklist.
   list-title-participants: "Participants"
   list-title-blacklist: "Blacklist"

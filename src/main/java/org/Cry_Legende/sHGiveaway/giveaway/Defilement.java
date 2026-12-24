@@ -254,7 +254,7 @@ final class Defilement {
     private String quelques(List<String> pseudos) {
         String texte = String.join(", ", pseudos);
         for (int n = pseudos.size() - 1; n > 0 && texte.length() > LONGUEUR; n--) {
-            texte = plugin.message("draw-winners-more", "%names%", String.join(", ", pseudos.subList(0, n)), "%more%", String.valueOf(pseudos.size() - n));
+            texte = plugin.message("draw-winners-more", "%names%", String.join(", ", pseudos.subList(0, n)), "%more%", plugin.count(pseudos.size() - n, "other"));
         }
         return texte;
     }

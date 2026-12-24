@@ -765,12 +765,8 @@ public class GiveawayManager {
     }
 
     private void appendHistoryEntry(GiveawayDefinition giveaway, String winnersText, int winnersCount) {
-        String entry = "&7[" + LocalDateTime.now(zoneId).format(LOG_DATE_FORMAT) + "] "
-            + "&e" + giveaway.id()
-            + " &8| &f" + giveaway.prizeDisplay()
-            + " &8| &fGagnant(s): &e" + winnersCount
-            + " &8| &f" + winnersText;
-        historyEntries.add(0, entry);
+        historyEntries.add(0, plugin.message("admin.history-entry", "%date%", LocalDateTime.now(zoneId).format(LOG_DATE_FORMAT),
+            "%id%", giveaway.id(), "%prize%", giveaway.prizeDisplay(), "%count%", String.valueOf(winnersCount), "%winners%", winnersText));
 
         int max = Math.max(10, plugin.getConfig().getInt("settings.history-limit"));
         while (historyEntries.size() > max) {
@@ -916,17 +912,10 @@ public class GiveawayManager {
         if (soundName.isBlank() || soundName.strip().equalsIgnoreCase("none")) {
             return;
         }
-        Sound sound = sound(soundName);
-        if (sound == null) {
-            plugin.getLogger().warning("Son invalide pour '" + path + "': " + soundName);
-            return;
+        Sound sound = NomsJeu.son(soundName, plugin.getLogger(), "config.yml, " + path + ".sound");
+        if (sound != null) {
+            player.playSound(player.getLocation(), sound, (float) config.getDouble(path + ".volume", 1.0D), (float) config.getDouble(path + ".pitch", 1.0D));
         }
-        player.playSound(player.getLocation(), sound, (float) config.getDouble(path + ".volume", 1.0D), (float) config.getDouble(path + ".pitch", 1.0D));
-    }
-
-    /** Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup). */
-    static Sound sound(String raw) {
-        return NomsJeu.son(raw, null, null);
     }
 
     // ------------------------------------------------------------------ enregistrement
