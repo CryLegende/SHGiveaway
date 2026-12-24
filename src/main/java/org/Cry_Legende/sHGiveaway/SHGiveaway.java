@@ -20,7 +20,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -70,7 +69,7 @@ public final class SHGiveaway extends JavaPlugin {
         settings = readOrBundled("config.yml");
         messages = readOrBundled("messages.yml");
         try {
-            created = readCreated();
+            created = readYaml(CREATED_FILE);
         } catch (ConfigException e) {
             getLogger().severe("Fichier " + CREATED_FILE + " illisible : ses giveaways sont à l'arrêt jusqu'à ce qu'il soit corrigé (/shgiveaway reload). " + e.getMessage());
         }
@@ -207,7 +206,7 @@ public final class SHGiveaway extends JavaPlugin {
      */
     public ConfigFiles readFiles() throws ConfigException {
         // Un giveaway créé à l'instant n'est peut-être pas encore dans le fichier : la mémoire fait foi
-        YamlConfiguration games = giveawayManager != null && giveawayManager.isCreatedFileLate() ? created : readCreated();
+        YamlConfiguration games = giveawayManager != null && giveawayManager.isCreatedFileLate() ? created : readYaml(CREATED_FILE);
         return new ConfigFiles(readYaml("config.yml"), readYaml("messages.yml"), games);
     }
 
@@ -226,26 +225,9 @@ public final class SHGiveaway extends JavaPlugin {
         try {
             return FichierConfig.charger(this, name, "config.yml".equals(name) ? new String[]{"giveaways"} : new String[0]);
         } catch (IOException | InvalidConfigurationException e) {
-            throw new ConfigException(name, reason(e));
+            // le nom du fichier est dit à part : la cause donne la ligne et le problème
+            throw new ConfigException(name, String.valueOf((e.getCause() == null ? e : e.getCause()).getMessage()));
         }
-    }
-
-    private YamlConfiguration readCreated() throws ConfigException {
-        YamlConfiguration yaml = new YamlConfiguration();
-        File file = new File(getDataFolder(), CREATED_FILE);
-        if (file.exists()) {
-            try {
-                yaml.load(file);
-            } catch (IOException | InvalidConfigurationException e) {
-                throw new ConfigException(CREATED_FILE, reason(e));
-            }
-        }
-        return yaml;
-    }
-
-    private static String reason(Exception e) {
-        Throwable cause = e instanceof InvalidConfigurationException && e.getCause() != null ? e.getCause() : e;
-        return cause.getMessage() == null ? cause.toString() : cause.getMessage().lines().findFirst().orElse("");
     }
 
     /** Au démarrage, un fichier illisible est remplacé en mémoire par celui du jar. */

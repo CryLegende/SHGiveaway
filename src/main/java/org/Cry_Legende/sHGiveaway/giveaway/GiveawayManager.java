@@ -5,6 +5,7 @@ import org.Cry_Legende.socle.Dons;
 import org.Cry_Legende.sHGiveaway.FichierSuivi;
 import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHGiveaway.SHGiveaway;
+import org.Cry_Legende.socle.FichierConfig;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
@@ -122,11 +123,8 @@ public class GiveawayManager {
      */
     public void load() throws IOException, InvalidConfigurationException {
         loadFormatting();
-        File file = new File(plugin.getDataFolder(), DATA_FILE);
-        if (file.exists()) {
-            YamlConfiguration data = new YamlConfiguration();
-            data.load(file);
-            Donnees.lire(data, states, pendingRewards, historyEntries);
+        if (new File(plugin.getDataFolder(), DATA_FILE).exists()) {
+            Donnees.lire(FichierConfig.charger(plugin, DATA_FILE), states, pendingRewards, historyEntries);
         }
         catchUpAt = now().plusMinutes(Math.max(0, plugin.getConfig().getInt("settings.catch-up-delay-minutes")));
         start();
