@@ -1,7 +1,7 @@
 package org.Cry_Legende.sHGiveaway.giveaway;
 
-import me.clip.placeholderapi.PlaceholderAPI;
 import org.Cry_Legende.sHGiveaway.SHGiveaway;
+import org.Cry_Legende.socle.Variables;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -48,7 +48,7 @@ final class Conditions {
     private static final class Lien {
 
         static String valeur(Player joueur, String placeholder) {
-            return PlaceholderAPI.setPlaceholders(joueur, placeholder);
+            return Variables.remplacer(joueur, placeholder);
         }
     }
 }
