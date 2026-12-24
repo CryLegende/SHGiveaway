@@ -170,14 +170,24 @@ public class GiveawayManager {
         FileConfiguration config = plugin.getConfig();
         try {
             zoneId = ZoneId.of(config.getString("settings.timezone"));
-            dateFormat = DateTimeFormatter.ofPattern(config.getString("settings.date-format"));
-            timeFormat = DateTimeFormatter.ofPattern(config.getString("settings.time-format"));
+            dateFormat = format(config.getString("settings.date-format"));
+            timeFormat = format(config.getString("settings.time-format"));
         } catch (DateTimeException | IllegalArgumentException e) {
             plugin.getLogger().warning("settings : fuseau ou format de date invalide (" + e.getMessage() + "), heure de Paris et formats habituels utilisés.");
             zoneId = ZoneId.of("Europe/Paris");
             dateFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy");
             timeFormat = DateTimeFormatter.ofPattern("HH:mm");
         }
+    }
+
+    /**
+     * Format de date essayé tout de suite : un modèle bien écrit mais qui demande un fuseau (« HH:mm z ») échouerait sinon au
+     * moment d'écrire au gagnant, juste avant de lui donner son lot.
+     */
+    static DateTimeFormatter format(String pattern) {
+        DateTimeFormatter format = DateTimeFormatter.ofPattern(pattern);
+        LocalDateTime.now().format(format);
+        return format;
     }
 
     private void loadGiveaways(ConfigurationSection section, boolean createdInGame) {
@@ -979,7 +989,7 @@ public class GiveawayManager {
         for (GiveawayDefinition giveaway : active) {
             GiveawayState state = state(giveaway.id());
             String repeat = !giveaway.weekly() ? "" : giveaway.repeatUntil() == null ? plugin.message("admin.active-weekly")
-                : plugin.message("admin.active-weekly-until", "%date%", giveaway.repeatUntil().format(dateFormat));
+                : plugin.message("admin.active-weekly-until", "%date%", giveaway.repeatUntil().atStartOfDay().format(dateFormat));
             lines.add(plugin.message("admin.active-line", "%id%", giveaway.id(), "%prize%", giveaway.prizeDisplay(),
                 "%draw_date%", state.getDrawAt().format(dateFormat), "%draw_time%", state.getDrawAt().format(timeFormat),
                 "%participants%", String.valueOf(state.getParticipants().size()), "%repeat%", repeat));
